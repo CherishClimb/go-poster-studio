@@ -362,16 +362,25 @@ function drawLandscapePoster(g,p){
     line(g,250,283,590,283,'#36516b90',.7);
     fieldText(g,'subtitle',420,317,25,p.text,500,'center',560,2);
   }
+  // Position labels share the name's font and size and appear in the main language only. The
+  // lists are as wide as their longest entries need, so names and ranks stay close together.
+  const size=Math.min(25,typeSize('name',20)),weight=typeWeight('name')||550,face=typeFace('name');
+  const rankSize=Math.min(22,typeSize('rank',18)),rankWeight=typeWeight('rank')||600,rankFace=typeFace('rank');
+  const widest=(texts,...style)=>{font(g,...style);return Math.max(...texts.map(text=>g.measureText(text).width))};
+  const indent=widest(I[state.lang].positions,size,weight,false,face)+14;
+  const rankWidth=clamp(widest(state.players.map(d=>d.rank||' '),rankSize,rankWeight,false,rankFace),34,60,34);
+  const longest=widest(state.players.map(d=>d.name||'—'),size,weight,false,face),space=Math.max(14,(262-longest-rankWidth)/2);
+  const w=Math.min(350,Math.max(230,indent+longest+space+rankWidth)),between=Math.min(76,Math.max(44,760-2*w));
   for(let n=0;n<2;n++){
-    const x=70+n*372,w=328,accent=n?p.b:p.a,indent=positionWidth()+8;
+    const x=420+(n?between/2:-between/2-w),accent=n?p.b:p.a;
     fillRound(g,x-16,368,w+32,297,14,'#ffffff9c');
     if(bilingual)bilingualField(g,'team'+(n+1),x+w/2,398,21,accent,700,'center',w,42);else fieldText(g,'team'+(n+1),x+w/2,399,25,accent,700,'center',w,1);
     line(g,x,422,x+w,422,p.line,1.6);
     for(let i=0;i<8;i++){
       const data=state.players[n*8+i],y=440+i*28.5;
-      positionLabel(g,i,x,y,p.muted);
-      txt(g,data.name||'—',x+indent,y,Math.min(25,typeSize('name',20)),typeColor('name',p.text),typeWeight('name')||550,'left',w-56-indent,false,typeFace('name'));
-      txt(g,data.rank||' ',x+w,y,Math.min(22,typeSize('rank',18)),typeColor('rank',accent),typeWeight('rank')||600,'right',50,false,typeFace('rank'));
+      txt(g,positionName(i),x,y,size,p.muted,weight,'left',indent,false,face);
+      txt(g,data.name||'—',x+indent,y,size,typeColor('name',p.text),weight,'left',w-rankWidth-10-indent,false,face);
+      txt(g,data.rank||' ',x+w,y,rankSize,typeColor('rank',accent),rankWeight,'right',rankWidth,false,rankFace);
       if(i<7)line(g,x,y+14.25,x+w,y+14.25,'#b9a27a50',.7);
     }
   }

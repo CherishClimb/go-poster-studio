@@ -590,7 +590,7 @@ test('player positions replace numbers for both teams in every language mode', a
     a.text.length = 0; a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
     const drawn = a.text.map(row => row[0]);
     for (const lang of mode.split('-')) {
-      const expected = ['arena', 'neon', 'panorama'].includes(theme) ? [] : [...labels[lang], ...labels[lang]];
+      const expected = ['arena', 'neon', 'panorama'].includes(theme) || theme === 'landscape' && lang !== mode.split('-')[0] ? [] : [...labels[lang], ...labels[lang]];
       assert.deepEqual(drawn.filter(text => labels[lang].includes(text)), expected, `${mode} ${theme}`);
     }
     assert.ok(!drawn.some(text => /^0[1-8]$/.test(text)), `${mode} ${theme}`);
@@ -626,4 +626,16 @@ test('the golden landscape exists with and without a roster and shares one artwo
   a.run("state.theme='landscape'"); assert.equal(a.run('hasRoster()&&isTextOnly()'), true);
   assert.equal(a.run("parseProject(JSON.parse(JSON.stringify({version:1,...state}))).theme"), 'landscape');
   await a.run('exportCanvas()');
+});
+
+test('landscape position labels match the player names and ranks sit close to them', async () => {
+  const a = app();
+  a.run("state.theme='landscape';state.typography.fonts.name='serif';state.typography.sizes.name=22;state.players.forEach(p=>{p.name='王小明';p.rank='3d'});globalThis.rows=[];const real=txt;txt=(g,text,x,y,size,color,weight,align,max,serif,face)=>{rows.push({text,x,size,weight,face});real(g,text,x,y,size,color,weight,align,max,serif,face)}");
+  for (const mode of ['zh', 'tw', 'de', ...bilingualModes]) {
+    await a.run(`changeLang('${mode}')`);
+    a.run("rows.length=0;draw(document.createElement('canvas'))");
+    const rows = JSON.parse(a.run('JSON.stringify(rows)')), name = rows.find(r => r.text === '王小明'), label = rows.find(r => r.text === a.run('positionName(1)'));
+    assert.deepEqual([label.size, label.weight, label.face], [name.size, name.weight, name.face], mode);
+    assert.ok(rows.find(r => r.text === '3d').x - name.x < 200, mode);
+  }
 });

@@ -5,6 +5,7 @@ const output = new URL('_site/', root);
 if (!output.href.startsWith(root.href)) throw Error('Output must stay inside the project');
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const file of ['index.html', '.nojekyll']) {
+for (const file of ['index.html', '.nojekyll', 'assets/brush-font.css', 'assets/fonts/OFL.txt', 'assets/fonts/README.md']) {
+  await mkdir(new URL('./', new URL(file, output)), { recursive: true });
   await copyFile(new URL(file, root), new URL(file, output));
 }

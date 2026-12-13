@@ -25,7 +25,7 @@ function app() {
   }
   const nodes = new Map();
   const document = {
-    documentElement: {}, body: element(), fonts: { ready: Promise.resolve() },
+    documentElement: {}, body: element(), fonts: { ready: Promise.resolve(), load: async () => [{}] },
     createElement: element, createTextNode: text => ({ text }), querySelectorAll: () => [],
     querySelector(selector) { if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector); },
   };
@@ -39,15 +39,16 @@ function app() {
   return { run: code => vm.runInContext(code, sandbox), nodes, text };
 }
 
-test('four designs render all sixteen players in all three languages', () => {
+test('all ten designs render sixteen players in all three languages', () => {
   const a = app();
   a.run("state.players.forEach((p,i)=>{p.name='Test Player '+i;p.rank=i%2?'1d':'8k'});state.fields.title='Test title';state.extras=[{text:'Extra text',x:50,y:55,size:16,color:'#123456',align:'center'}]");
-  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic']) {
+  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival']) {
     a.text.length = 0;
     a.run(`state.lang='${lang}';state.theme='${theme}';build();draw(document.createElement('canvas'),3)`);
     const rendered = a.text.map(row => row[0]);
     for (let i = 0; i < 16; i++) assert.ok(rendered.includes(`Test Player ${i}`));
-    for (const value of ['8k', '1d', 'Test title', 'Extra text']) assert.ok(rendered.includes(value));
+    for (const value of ['8k', '1d', 'Extra text']) assert.ok(rendered.includes(value));
+    if(theme !== 'scroll' || lang === 'de') assert.ok(rendered.includes('Test title'));
   }
 });
 
@@ -70,8 +71,8 @@ test('wrapped Latin headings prefer word boundaries', () => {
 
 test('version 1 save data round trips and unsafe photo URLs are removed', () => {
   const a = app();
-  a.run("state.players[0]={name:'Synthetic Player',rank:'8k',photo:'data:image/png;base64,AAAA'};state.extras=[{text:'Test',x:42,y:63,size:21,color:'#abcdef',align:'left'}]");
-  assert.equal(a.run('JSON.stringify(parseProject(JSON.parse(JSON.stringify({version:1,...state}))))'), a.run('JSON.stringify(state)'));
+  a.run("state.players[0]={name:'Synthetic Player',rank:'8k',photo:'data:image/png;base64,AAAA'};state.extras=[{text:'Test',x:42,y:63,size:21,color:'#abcdef',align:'left',font:'inherit'}]");
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(parseProject(JSON.parse(JSON.stringify({version:1,...state}))))')), JSON.parse(a.run('JSON.stringify(state)')));
   a.run("state.players[0].photo='https://example.com/participant.jpg'");
   assert.equal(a.run('parseProject({version:1,...state}).players[0].photo'), '');
 });
@@ -89,13 +90,13 @@ test('import sanitizes extra text properties and caps collection length', () => 
   const a = app();
   const result = JSON.parse(a.run("JSON.stringify(parseProject({version:1,...state,extras:Array(101).fill({text:'Test',x:-1,y:999,size:500,color:'red',align:'invalid'})}).extras)"));
   assert.equal(result.length, 100);
-  assert.deepEqual(result[0], {text:'Test',x:0,y:100,size:100,color:'#22332c',align:'center'});
+  assert.deepEqual(result[0], {text:'Test',x:0,y:100,size:100,color:'#22332c',align:'center',font:'inherit'});
 });
 
 test('corrupt embedded photo leaves current project unchanged', async () => {
   const a = app();
   await a.run("$('#projectFile').onchange({target:{files:[{text:async()=>JSON.stringify({version:1,...state,fields:{title:'Replacement'},players:state.players.map((p,i)=>i? p:{...p,photo:'data:image/png;base64,broken'})})}],value:'test'}})");
-  assert.equal(a.run('state.fields.title'), '国际青少年围棋友谊赛');
+  assert.equal(a.run('state.fields.title'), '香港德国青少年网络围棋擂台赛');
   assert.equal(a.nodes.get('#status').textContent, '无法读取项目文件。');
 });
 
@@ -123,6 +124,59 @@ test('page policy blocks remote connections, remote images and forms', () => {
   assert.match(html, /connect-src 'none'/);
   assert.match(html, /img-src data: blob:/);
   assert.match(html, /form-action 'none'/);
-  assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+href=/i);
+  assert.doesNotMatch(html, /(?:src|href)=["']https?:/i);
+  assert.match(html, /font-src data:/);
+  const css = readFileSync(new URL('../assets/brush-font.css', import.meta.url), 'utf8');
+  assert.match(css, /src:url\("data:font\/ttf;base64,/);
+  assert.doesNotMatch(css, /@import|url\(["']?https?:/i);
   assert.doesNotMatch(source, /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|localStorage|indexedDB)\b/);
+});
+
+test('new templates never draw or decode participant photos', async () => {
+  const a = app();
+  a.run("state.players[0].photo='data:image/png;base64,broken';photo=()=>{throw Error('Photo rendered')};imageFor=()=>{throw Error('Photo requested')}");
+  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival']) {
+    a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
+    await a.run('exportCanvas()');
+    a.run('buildPlayers()');
+    const roster = a.nodes.get('#players');
+    const tags = node => [node.tag, ...(node.children||[]).flatMap(tags)];
+    assert.ok(!tags(roster).includes('img'));
+    assert.equal(a.run('state.players[0].photo'), 'data:image/png;base64,broken');
+  }
+});
+
+test('old version 1 projects gain default typography without losing fields or photos', () => {
+  const a = app();
+  const result = JSON.parse(a.run("JSON.stringify(parseProject({version:1,lang:'de',theme:'ink',fields:{title:'Old saved title'},players:state.players,extras:[]}))"));
+  assert.equal(result.fields.title,'Old saved title');
+  assert.equal(result.typography.font,'template');
+  assert.equal(result.typography.sizes.title,null);
+  assert.equal(result.typography.fonts.title,'inherit');
+});
+
+test('font selections and sizes round trip and invalid fonts cannot inject CSS', () => {
+  const a = app();
+  a.run("state.theme='scroll';state.typography.font='brush';state.typography.fonts.name='sans';state.typography.sizes.title=58;state.typography.sizes.name=25;state.extras=[{text:'Extra',x:50,y:50,size:18,color:'#123456',align:'center',font:'kai'}]");
+  const before=JSON.parse(a.run('JSON.stringify(state)'));
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(parseProject({version:1,...state}))')),before);
+  const sanitized=JSON.parse(a.run("JSON.stringify(parseTypography({font:'url(https://example.com)',sizes:{title:Infinity,name:900,rank:-2},fonts:{title:'url(https://example.com)',name:'brush'}}))"));
+  assert.equal(sanitized.font,'template');
+  assert.equal(sanitized.sizes.title,null);
+  assert.equal(sanitized.sizes.name,100);
+  assert.equal(sanitized.sizes.rank,8);
+  assert.equal(sanitized.fonts.title,'inherit');
+  assert.equal(sanitized.fonts.name,'brush');
+});
+
+test('font resolver honors per-field overrides and brush uses its real regular weight', () => {
+  const a = app();
+  a.run("state.typography.font='brush';font(document.createElement('canvas').getContext('2d'),42,750,false,'inherit')");
+  assert.equal(a.run("document.createElement('canvas').getContext('2d').font.startsWith('400 42px \"Go Brush\"')"),true);
+  assert.equal(a.run("resolvedFace('sans')"),'sans');
+});
+
+test('font loading failure prevents a misleading brush export', async () => {
+  const a = app();
+  await assert.rejects(a.run("state.typography.font='brush';document.fonts.load=async()=>[];exportCanvas()"));
 });

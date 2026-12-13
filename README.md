@@ -6,13 +6,13 @@ A standalone, local-first poster editor for international Go friendship events. 
 
 ## 使用 / Nutzung
 
-Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Choose one of four photo templates or seven photo-free templates, select a language, and edit the seven preset text fields, fill in two teams of eight players, and optionally add custom text with adjustable position, size, color and alignment. Upload a photo or illustration by clicking its placeholder. The PDF and PNG buttons download an A4 portrait poster (2520 × 3564 px). PDF is image-based, not editable text. Save a project as JSON to reopen and continue editing later; it contains the photos and text. Keep it private.
+Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Choose one of four photo templates or nine templates without participant photos, select a language, and edit the seven preset text fields, fill in two teams of eight players, and optionally add custom text with adjustable position, size, color and alignment. Upload a photo or illustration by clicking its placeholder. The PDF and PNG buttons download an A4 portrait poster (2520 × 3564 px). PDF is image-based, not editable text. Save a project as JSON to reopen and continue editing later; it contains the photos and text. Keep it private.
 
 新增六个无照片模板：**书卷擂台、朱砂双城、维港棋风、黑金擂主、柏林连线、青春擂台**。默认赛事标题为「香港德国青少年网络围棋擂台赛」。德国黑红金、勃兰登堡门、香港紫荆花形与维港天际线均使用本地 Canvas 矢量绘制，不含照片或照片占位框。切换模板不会删除已选照片；切回原模板仍可使用。
 
 六款模板均包含清晰的围棋棋盘及黑白落子：中文书卷版使用十三路棋盘，其余版式使用九路棋盘。棋盘与棋子由 Canvas 本地绘制，与标题、队员名单分区排版，并随 PNG/PDF 一起导出。
 
-另增「**暗夜棋局**」无照片模板，参考深色赛事海报的构图：斜向十九路棋盘、黑白棋子、白色衬线标题、两列名单、点阵城市轮廓和橙色笔触。保留德国与香港元素，未复制参考图中的照片、参赛者资料或赞助商标志。
+「**暗夜棋局**」采用原创生成的低视角围棋背景：暖色木纹、透视网格、立体黑色与象牙白棋子。名单与石子主体分区，点阵城市轮廓缩小下移，保留白色衬线标题和橙色笔触。「**双城棋旅**」为旅行海报风插画，融合斯图加特新宫、电视塔与香港维港建筑，两位虚构亚洲青少年在草地上下围棋。文字、名单、字体及字号均可编辑；背景为固定插画，不需要上传队员照片。另有独立的「**双城棋境 · 无人物**」模板，保留双城风景，移除插画中的人物，前景仅展示棋盘、黑白棋子与棋罐。参考图中的参赛者资料及赞助商标志没有复制。
 
 在「字体与字号」选择整张海报的字体，也可为各标题、队名、姓名、段级位和自定义文字单独设置。支持黑体、宋体、系统楷体及内置的**马善政毛笔楷书**。字号留空时随模板，过大的文字会缩小至版面允许的尺寸。字体与字号会随项目 JSON 保存；旧版本项目自动使用原有模板排版。书卷模板在中文下采用从右至左的双列竖排，德文下使用横排以保持可读性。
 
@@ -20,7 +20,7 @@ Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Choose on
 
 Create an independent public repository named `go-poster-studio` and push this source to `main`. In **Settings → Pages → Build and deployment**, select **GitHub Actions**. The workflow in `.github/workflows/pages.yml` tests every pull request and automatically deploys pushes to `main`. It can also be started manually from the Actions tab. No backend or build framework is needed.
 
-The workflow runs `node --test`, then `node scripts/prepare.mjs`. The preparation script recreates `_site` and copies **only `index.html`, `.nojekyll`, the bundled font stylesheet and its license/attribution files**, so local project files and test exports cannot enter the published artifact. Deployment uses GitHub's built-in token with Pages write permission and an OIDC token; no stored deployment secret is required. See [GitHub's custom workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+The workflow runs `node --test`, then `node scripts/prepare.mjs`. The preparation script recreates `_site` and copies **only `index.html`, `.nojekyll`, the fixed artwork bundle, the bundled font stylesheet and its license/attribution files**, so local project files and test exports cannot enter the published artifact. Deployment uses GitHub's built-in token with Pages write permission and an OIDC token; no stored deployment secret is required. See [GitHub's custom workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
 After the workflow succeeds, use the public URL shown in its `github-pages` deployment environment. Repository creation and Pages enablement require an authenticated GitHub account with administration access.
 
@@ -32,14 +32,17 @@ After the workflow succeeds, use the public URL shown in its `github-pages` depl
 | `.nojekyll` | Disable Jekyll processing for static hosting |
 | `assets/brush-font.css` | Ma Shan Zheng font embedded as a data URL; no external font service |
 | `assets/fonts/` | Font license, upstream source and checksum |
+| `assets/artwork.js` | Fixed generated backgrounds embedded as data URLs for offline export |
+| `assets/artwork/` | Three reviewed synthetic source PNGs and generation prompts; no participant data |
+| `scripts/pack-artwork.mjs` | Rebuild the fixed artwork bundle from the three allowlisted source images |
 | `.gitignore` | Exclude saved JSON projects, images, PDFs, archives and generated output |
 | `tests/app.test.mjs` | Dependency-free Node tests against the actual inline application script, with DOM and canvas doubles |
 | `scripts/prepare.mjs` | Prepare an allowlisted static deployment directory |
 | `.github/workflows/pages.yml` | Test pull requests; test and deploy `main` |
 
-Application logic remains in one HTML file, with one local font stylesheet and no JavaScript dependencies. Download the entire repository folder, including `assets`, for offline use. Node 24 is needed only for development checks and the deployment script; users can open the HTML directly. For a local preview, run `python -m http.server 8766 --bind 127.0.0.1` and visit `http://127.0.0.1:8766`. This is a development file server, not an application backend.
+Application logic remains in one HTML file, with a local font stylesheet, a fixed image-data bundle and no JavaScript libraries. Download the entire repository folder, including `assets`, for offline use. Node 24 is needed only for development checks and the deployment script; users can open the HTML directly. For a local preview, run `python -m http.server 8766 --bind 127.0.0.1` and visit `http://127.0.0.1:8766`. This is a development file server, not an application backend.
 
-Run checks with `node --test`. These cover all eleven designs in all three languages, sixteen players and ranks, custom text, preservation of edited text across language changes, project round trips and validation, corrupt-photo handling, failed PNG encoding, PDF byte offsets privacy restrictions, photo-free rendering, typography persistence, legacy projects and font-loading failures. Canvas doubles do not verify actual browser rendering; also follow the browser checklist below.
+Run checks with `node --test`. These cover all thirteen designs in all three languages, sixteen players and ranks, custom text, preservation of edited text across language changes, project round trips and validation, corrupt-photo handling, failed PNG encoding, PDF byte offsets, privacy restrictions, photo-free rendering, typography persistence, legacy projects, artwork decoding and font-loading failures. Canvas doubles do not verify actual browser rendering; also follow the browser checklist below. When changing fixed raster art, update the exact file list in `scripts/pack-artwork.mjs`, document its origin and regenerate the bundle. Keep all personal images excluded.
 
 ## Adding a poster template
 
@@ -52,7 +55,7 @@ Run checks with `node --test`. These cover all eleven designs in all three langu
 
 ## Browser verification checklist
 
-- Switch through all eleven styles in German, Simplified Chinese and Traditional Chinese. Check glyphs and long German headings.
+- Switch through all thirteen styles in German, Simplified Chinese and Traditional Chinese. Check glyphs and long German headings.
 - Enter names and `8k` / `1d` ranks for both teams. Upload and remove a synthetic image; ensure it appears in the preview.
 - Edit each preset field; add text and change its position, size, color and alignment, then remove it.
 - Save a project, reload, reopen it and confirm every field, image and extra text returns. Invalid JSON or corrupt embedded images must leave the current project intact.
@@ -60,7 +63,7 @@ Run checks with `node --test`. These cover all eleven designs in all three langu
 - Check a narrow mobile viewport for horizontal overflow and usable controls.
 - In browser developer tools, confirm that edits, local image selection, project reopening and exports make no remote requests. Loading a hosted page itself contacts the hosting provider.
 
-Verification on 13 December 2026: the original ten Node checks passed before deployment. The expanded suite now has fifteen checks covering all thirty-three template/language combinations. Chromium browser checks confirmed language and style switching, sixteen editable names/ranks, custom text controls, local synthetic-photo selection, project saving and reopening with the photo and style restored, and successful PNG/PDF downloads without console errors. The downloaded PNG is 2520 × 3564 px; Poppler reports a single A4 page (595.276 × 841.89 pt) and its rendered page was visually inspected. A 390 px mobile viewport showed no horizontal overflow. Other browser engines and physical printing have not been tested.
+Verification on 13 December 2026: the original ten Node checks passed before deployment. The expanded suite now has seventeen checks covering all thirty-nine template/language combinations. Chromium browser checks confirmed language and style switching, sixteen editable names/ranks, custom text controls, local synthetic-photo selection, project saving and reopening with the photo and style restored, and successful PNG/PDF downloads without console errors. The downloaded PNG is 2520 × 3564 px; Poppler reports a single A4 page (595.276 × 841.89 pt) and its rendered page was visually inspected. A 390 px mobile viewport showed no horizontal overflow. Other browser engines and physical printing have not been tested.
 
 For the six added templates, all six PNG exports were visually inspected with synthetic player names. Separate browser checks confirmed global and per-field fonts and sizes survive save/reload/reopen, the photo-free editor exposes zero photo inputs, brush text appears in PNG and a rendered A4 PDF, and German, Traditional Chinese and a 390 px viewport remain usable. All decorative symbols are local vector motifs rather than official flag artwork or photos.
 
@@ -69,5 +72,7 @@ For the six added templates, all six PNG exports were visually inspected with sy
 The editor contains no analytics, accounts, third-party font loading or upload endpoints. Images and typed data stay in the browser; exporting a PDF, PNG or JSON creates a local file. Reloading the page resets the editor; save the JSON if you want to resume. Never commit actual participant photos, names or saved project files to the public repository. Obtain appropriate consent before sharing posters containing minors' personal information; avatars and nicknames are alternatives. System fonts and fallback glyphs depend on fonts installed on the user's device. The bundled brush face is provided under SIL OFL 1.1; see `assets/fonts/OFL.txt`. Some Traditional Chinese and Latin characters may fall back to a system font.
 
 A Content Security Policy blocks application network connections, forms, plugins and remote images. Stylesheets can load from the same origin; font bytes can load only from embedded data URLs. The fixed font stylesheet never contains user-entered text or participant data. Export waits for the selected brush font to load. Photos selected through the file picker are decoded and resized locally to at most 1000 pixels on the longest side, then embedded as JPEG data URLs. Reopened projects accept embedded JPEG, PNG or WebP data URLs only; they cannot load a remote participant image. Imported photos are decoded before replacing the current project, so a corrupt image produces a localized error instead of silently vanishing from the poster. No automatic storage is used.
+
+The three reviewed generated backgrounds are bundled as image data in a same-origin static script. Participant data is never added to this bundle. Export waits for artwork decoding and reports a failure if it cannot load. The final dark board has six stones: four in the background and a white 3–3 / black 4–4 corner pair. Browser exports of the revised dark and board-only city templates were checked on 13 December 2026; both PNG and PDF downloads succeeded without console errors, and the rendered PDFs were visually inspected. The dark PDF is one A4 page. The illustrated template also passed save/reload/reopen with synthetic names and German text.
 
 Saved project JSON files contain personal data, including the embedded photos. Keep them outside the repository when possible. Ignore rules provide a safeguard, but can be overridden with `git add -f`; review `git diff --cached` before every commit. The publishing allowlist is a second safeguard. GitHub Pages receives ordinary website requests, but the application never sends poster content to GitHub or another server.

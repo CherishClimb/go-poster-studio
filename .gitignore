@@ -1,6 +1,9 @@
 # Participant projects, photos and exports are private local files.
 *.json
 *.png
+!assets/artwork/dark-go-six-stones-v3.png
+!assets/artwork/hongkong-stuttgart-youth.png
+!assets/artwork/hongkong-stuttgart-board.png
 *.jpg
 *.jpeg
 *.webp

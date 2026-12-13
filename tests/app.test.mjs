@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const asset = name => readFileSync(new URL(`../assets/${name}`, import.meta.url), 'utf8');
+const modules = ['font-library.js', 'font-controls.js', 'script-conversion.js', 'text-translation.js', 'project-library.js'].map(asset);
 
 // Small DOM/canvas doubles let the actual standalone script run without dependencies.
-function app() {
+function app(globals = {}) {
   const text = [];
   const context = new Proxy({
     measureText: s => ({ width: String(s).length * 9 }),
@@ -19,7 +21,8 @@ function app() {
     return { tag, children: [], style: {}, dataset: {}, value: '',
       classList: { toggle() {} }, setAttribute() {}, addEventListener() {},
       append(...nodes) { this.children.push(...nodes); },
-      replaceChildren() { this.children = []; }, click() {}, remove() {},
+      replaceChildren() { this.children = []; }, click() {}, remove() {}, select() {},
+      showModal() { this.open = true; }, close() { this.open = false; }, toDataURL: () => 'data:image/jpeg;base64,AAAA',
       getContext: () => context,
       toBlob: callback => callback(new Blob(['image'])),
     };
@@ -27,23 +30,23 @@ function app() {
   const nodes = new Map();
   const document = {
     documentElement: {}, body: element(), fonts: { ready: Promise.resolve(), load: async () => [{}] },
-    createElement: element, createTextNode: text => ({ text }), querySelectorAll: () => [],
+    createElement: element, createTextNode: text => ({ text }), querySelectorAll: () => [], addEventListener() {},
     querySelector(selector) { if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector); },
   };
   class Image {
     complete = true; naturalWidth = 100; naturalHeight = 100;
     async decode() { if (this.src.includes('broken')) throw Error('Bad image'); }
   }
-  const sandbox = vm.createContext({ POSTER_ARTWORK:{arena:'data:image/png;base64,arena',friendship:'data:image/png;base64,friendship',panorama:'data:image/png;base64,panorama'}, document, Image, Blob, TextEncoder, URL,
-    requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout() {} });
-  vm.runInContext(source, sandbox);
+  const sandbox = vm.createContext({ POSTER_ARTWORK:{arena:'data:image/png;base64,arena',friendship:'data:image/png;base64,friendship',panorama:'data:image/png;base64,panorama',neon:'data:image/png;base64,neon'}, document, Image, Blob, TextEncoder, URL,
+    requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout() {}, addEventListener() {}, navigator: {}, confirm: () => true, prompt: () => null, ...globals });
+  for (const code of [...modules, source]) vm.runInContext(code, sandbox);
   return { run: code => vm.runInContext(code, sandbox), nodes, text };
 }
 
-test('all thirteen designs render expected content in all three languages', () => {
+test('all fourteen designs render expected content in all three languages', () => {
   const a = app();
   a.run("state.players.forEach((p,i)=>{p.name='Test Player '+i;p.rank=i%2?'1d':'8k'});state.fields.title='Test title';state.extras=[{text:'Extra text',x:50,y:55,size:16,color:'#123456',align:'center'}]");
-  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'friendship', 'panorama']) {
+  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'friendship', 'panorama', 'neon']) {
     a.text.length = 0;
     a.run(`state.lang='${lang}';state.theme='${theme}';build();draw(document.createElement('canvas'),3)`);
     const rendered = a.text.map(row => row[0]);
@@ -124,20 +127,21 @@ test('PDF contains A4 page, embedded image and correct byte offsets', async () =
 
 test('page policy blocks remote connections, remote images and forms', () => {
   assert.match(html, /connect-src 'none'/);
-  assert.match(html, /img-src data: blob:/);
+  assert.match(html, /img-src 'self' data: blob:;/);
   assert.match(html, /form-action 'none'/);
   assert.doesNotMatch(html, /(?:src|href)=["']https?:/i);
-  assert.match(html, /font-src data:/);
+  assert.match(html, /font-src 'self' data:;/);
   const css = readFileSync(new URL('../assets/brush-font.css', import.meta.url), 'utf8');
   assert.match(css, /src:url\("data:font\/ttf;base64,/);
   assert.doesNotMatch(css, /@import|url\(["']?https?:/i);
-  assert.doesNotMatch(source, /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|localStorage|indexedDB)\b/);
+  assert.doesNotMatch(asset('font-library.css'), /@import|url\(["']?(?:https?:|\/\/)/i);
+  for (const code of [source, ...modules]) assert.doesNotMatch(code, /\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|importScripts)\b/);
 });
 
 test('new templates never draw or decode participant photos', async () => {
   const a = app();
   a.run("state.players[0].photo='data:image/png;base64,broken';photo=()=>{throw Error('Photo rendered')};imageFor=()=>{throw Error('Photo requested')}");
-  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','friendship','panorama']) {
+  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','friendship','panorama','neon']) {
     a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
     await a.run('exportCanvas()');
     a.run('buildPlayers()');
@@ -190,11 +194,11 @@ test('artwork decode failure prevents export and restores the export control', a
   assert.equal(a.nodes.get('#status').textContent, '导出失败，请重试。');
 });
 
-test('bundled artwork contains only three fixed embedded PNGs', () => {
+test('bundled artwork contains only four fixed embedded PNGs', () => {
   const bundle = readFileSync(new URL('../assets/artwork.js', import.meta.url), 'utf8');
   const sandbox = vm.createContext({});
   vm.runInContext(bundle, sandbox);
-  assert.equal(vm.runInContext('Object.keys(POSTER_ARTWORK).join()' , sandbox), 'arena,friendship,panorama');
+  assert.equal(vm.runInContext('Object.keys(POSTER_ARTWORK).join()' , sandbox), 'arena,friendship,panorama,neon');
   assert.equal(vm.runInContext('Object.values(POSTER_ARTWORK).every(src=>src.startsWith("data:image/png;base64,"))', sandbox), true);
 });
 
@@ -247,4 +251,182 @@ test('project colors round trip, legacy defaults remain unset and invalid colors
   assert.equal(parsed.colors.rank,null);
   assert.equal(parsed.colors.name,'#123456');
   assert.equal(a.run('parseTypography({font:"sans"}).colors.title'),null);
+});
+
+// In-memory stand-in for the browser's on-device translator.
+function translator(words, calls = []) {
+  return { calls, Translator: { create: async options => {
+    calls.push(options);
+    return { translate: async text => { if (!(text in words)) throw Error('No translation for ' + text); return words[text]; } };
+  } } };
+}
+
+test('switching language translates edited poster text and extras, never player data', async () => {
+  const { Translator, calls } = translator({ '春季围棋大赛': 'Schach-Frühlingsturnier', '欢迎观战': 'Zuschauer willkommen' });
+  const a = app({ Translator });
+  a.run("state.fields.title='春季围棋大赛';state.fields.team1='斯图加特队';state.fields.eyebrow='以棋会友 · 2028';state.players[0].name='王小明';state.players[0].rank='8k';state.extras=[{text:'欢迎观战',x:50,y:50,size:18,color:'#123456',align:'center',font:'inherit'}]");
+  await a.run("changeLang('de')");
+  assert.equal(a.run('state.fields.title'), 'Go-Frühlingsturnier');
+  assert.equal(a.run('state.fields.team1'), 'Team Stuttgart');
+  assert.equal(a.run('state.fields.eyebrow'), 'Freundschaft durch Go · 2028');
+  assert.equal(a.run('state.extras[0].text'), 'Zuschauer willkommen');
+  assert.equal(a.run('state.players[0].name+state.players[0].rank'), '王小明8k');
+  assert.deepEqual({ ...calls[0], monitor: 0 }, { sourceLanguage: 'zh', targetLanguage: 'de', monitor: 0 });
+  await a.run("changeLang('zh')");
+  assert.equal(a.run('state.fields.title'), '春季围棋大赛');
+  assert.equal(a.run('state.extras[0].text'), '欢迎观战');
+  assert.equal(calls.length, 1);
+});
+
+test('Simplified and Hong Kong Traditional convert offline with context-aware characters', async () => {
+  const a = app();
+  a.run("state.fields.title='头发与发展 · 围棋里的后台';state.fields.footer='周末在香港网络对弈'");
+  await a.run("changeLang('tw')");
+  assert.equal(a.run('state.fields.title'), '頭髮與發展 · 圍棋裏的後台');
+  assert.equal(a.run('state.fields.footer'), '週末在香港網絡對弈');
+  assert.equal(a.run("convertScript('頭髮與發展 · 圍棋裏的後台','zh')"), '头发与发展 · 围棋里的后台');
+});
+
+test('corrected translations are kept, and editing the original refreshes them', async () => {
+  const { Translator } = translator({ '春季围棋大赛': 'Auto A', '秋季围棋大赛': 'Auto B' });
+  const a = app({ Translator });
+  const type = text => a.run(`noteEdit(textSlots()[1]);state.fields.title='${text}'`);
+  type('春季围棋大赛'); await a.run("changeLang('de')");
+  type('Korrigiert'); await a.run("changeLang('zh')");
+  assert.equal(a.run('state.fields.title'), '春季围棋大赛');
+  await a.run("changeLang('de')");
+  assert.equal(a.run('state.fields.title'), 'Korrigiert');
+  await a.run("changeLang('zh')"); type('秋季围棋大赛'); await a.run("changeLang('de')");
+  assert.equal(a.run('state.fields.title'), 'Auto B');
+});
+
+test('text replacing a default in another language becomes the original', async () => {
+  const { Translator } = translator({ 'Frühlingsturnier': '春季锦标赛' });
+  const a = app({ Translator });
+  await a.run("changeLang('de')");
+  a.run("noteEdit(textSlots()[1]);state.fields.title='Frühlingsturnier'");
+  await a.run("changeLang('tw')");
+  assert.equal(a.run('state.fields.title'), '春季錦標賽');
+});
+
+test('without a translator the text is kept, named in the status, and retried later', async () => {
+  const a = app();
+  a.run("state.fields.title='春季围棋大赛'");
+  await a.run("changeLang('de')");
+  assert.equal(a.run('state.fields.title'), '春季围棋大赛');
+  assert.match(a.nodes.get('#status').textContent, /Haupttitel/);
+  await a.run("changeLang('tw')");
+  assert.equal(a.run('state.fields.title'), '春季圍棋大賽');
+  assert.equal(a.run('state.translations.title.texts.de'), undefined);
+});
+
+test('a late translation never overwrites typing, a newer language or another project', async () => {
+  for (const [action, expected] of [["noteEdit(textSlots()[1]);state.fields.title='Getippt'", 'Getippt'], ["changeLang('zh')", '春季围棋大赛'], ["state=defaultState('de')", 'Jugend-Online-Go: Hongkong × Deutschland']]) {
+    let release; const gate = new Promise(r => release = r);
+    const a = app({ Translator: { create: async () => ({ translate: () => gate }) } });
+    a.run("state.fields.title='春季围棋大赛';globalThis.job=changeLang('de')");
+    a.run(action); release('Zu spät'); await a.run('job');
+    assert.equal(a.run('state.fields.title'), expected);
+  }
+});
+
+test('German Go is never translated as the verb to go', async () => {
+  const { Translator } = translator({ 'Go-Club': '去俱乐部', 'Weiqi-Club': '威奇俱乐部', 'Wir spielen Go!': '我们玩去！', 'Wir spielen Go-Spiel!': '我们玩围棋游戏！' });
+  const a = app({ Translator });
+  a.run("changeLang('de');state.fields.title='Go-Club';state.fields.footer='Wir spielen Go!';retranslateFromCurrent()");
+  await a.run("changeLang('zh')");
+  assert.equal(a.run('state.fields.title'), '围棋俱乐部');
+  assert.equal(a.run('state.fields.footer'), '我们玩围棋！');
+});
+
+test('chess wording is corrected to Go unless the text is about chess', () => {
+  const a = app();
+  assert.equal(a.run("prepareGo('一盘棋，欢迎各位棋手')"), '一盘围棋，欢迎各位围棋手');
+  assert.equal(a.run("repairGo('棋手','Alle Schachspieler','de')"), 'Alle Go-Spieler');
+  assert.equal(a.run("repairGo('象棋','Schach','de')"), 'Schach');
+  assert.equal(a.run("repairGo('Go-Turnier','国际象棋锦标赛','zh')"), '围棋锦标赛');
+});
+
+// Replaces only the IndexedDB calls; the real storage path is checked in a browser.
+const memoryStore = `(()=>{const items=new Map();let last=0;Object.assign(projectStore,{
+  list:async()=>[...items.values()].map(v=>v.entry),get:async id=>items.get(id)?.project,
+  put:async(entry,project)=>{const id=entry.id??++last;items.set(id,{entry:{...entry,id},project:project||items.get(id).project});return id},
+  remove:async id=>{items.delete(id)}})})()`;
+
+test('projects save under a name, reopen with all content and update in place', async () => {
+  const a = app(); a.run(memoryStore);
+  a.run("state.theme='neon';state.fields.title='Mein Turnier';state.players[3]={name:'Synthetic',rank:'1d',photo:'data:image/png;base64,AAAA'};state.typography.fonts.title='masa'");
+  assert.equal(await a.run("saveProject('Frühling',true)"), true);
+  const before = a.run('JSON.stringify(state)');
+  assert.equal(a.run('hasUnsavedChanges()'), false);
+  assert.equal(a.run('newProject()'), true);
+  assert.equal(a.run('currentProject'), null);
+  await a.run('projectStore.list().then(list=>openProject(list[0]))');
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(state)')), JSON.parse(before));
+  a.run("state.fields.title='Geändert'");
+  await a.run("$('#save').onclick()");
+  const list = await a.run('projectStore.list()');
+  assert.equal(list.length, 1);
+  assert.equal((await a.run('projectStore.get(1)')).fields.title, 'Geändert');
+});
+
+test('unsaved changes are protected and storage failure is reported', async () => {
+  const a = app({ confirm: () => false }); a.run(memoryStore);
+  await a.run("saveProject('A',true)");
+  a.run("state.fields.title='Wichtig'");
+  assert.equal(a.run('newProject()'), false);
+  assert.equal(await a.run('projectStore.list().then(list=>openProject(list[0]))'), false);
+  assert.equal(a.run('state.fields.title'), 'Wichtig');
+  a.run("projectStore.put=async()=>{throw Error('QuotaExceeded')}");
+  assert.equal(await a.run("saveProject('A')"), false);
+  assert.equal(a.run('hasUnsavedChanges()'), true);
+  assert.equal(a.nodes.get('#status').textContent, a.run('pt().storageError'));
+});
+
+test('saved translations survive a round trip and malformed ones are dropped', async () => {
+  const a = app();
+  await a.run("state.fields.title='头发';state.extras=[{text:'后台',x:1,y:1,size:9,color:'#123456',align:'left',font:'inherit'}];changeLang('tw')");
+  const saved = JSON.parse(a.run('JSON.stringify(parseProject({version:1,...state}))'));
+  assert.deepEqual(saved, JSON.parse(a.run('JSON.stringify(state)')));
+  assert.equal(saved.translations.title.texts.zh, '头发');
+  assert.equal(a.run("parseTranslations({origin:'constructor',texts:{}})"), null);
+  assert.equal(a.run("parseTranslations({origin:'zh',texts:{zh:5}})"), null);
+});
+
+test('interface wording exists in every language', () => {
+  const a = app();
+  for (const table of ['PROJECT_TEXT', 'TRANSLATION_TEXT', 'I']) {
+    const keys = lang => a.run(`Object.keys(${table}.${lang}).sort().join()`);
+    assert.equal(keys('tw'), keys('zh')); assert.equal(keys('de'), keys('zh'));
+  }
+  for (const [, key] of html.matchAll(/data-pt="(\w+)"/g)) assert.ok(a.run(`PROJECT_TEXT.zh.${key}`), key);
+  for (const [, key] of html.matchAll(/data-t="(\w+)"/g)) assert.ok(a.run(`I.zh.${key}`), key);
+});
+
+test('every packaged font file, licence and preview exists for deployment', async () => {
+  const { default: files } = await import('../assets/fonts/files.mjs');
+  for (const file of files) assert.ok(existsSync(new URL('../' + file, import.meta.url)), file);
+  const a = app();
+  const library = JSON.parse(a.run('JSON.stringify(FONT_LIBRARY)'));
+  for (const key of ['brush', 'masa', 'bakudai', 'yunyou', 'tsanger', 'liyu', 'source-sans', 'source-serif']) {
+    for (const file of [library[key].preview, ...library[key].files.map(f => f.path)]) assert.ok(files.includes(file), file);
+  }
+});
+
+test('brush fonts borrow missing characters from another brush font first', async () => {
+  const a = app();
+  a.run("state.typography.fonts.title='masa';globalThis.loaded=[];document.fonts.load=async f=>{loaded.push(f);return [{}]}");
+  await a.run('prepareFonts()');
+  const loaded = a.run('loaded.join()');
+  assert.match(loaded, /Go masa/); assert.match(loaded, /Go Brush/); assert.doesNotMatch(loaded, /source/);
+  assert.equal(a.run("fallbackFonts('brush').join()"), 'liyu,source-sans,source-serif');
+});
+
+test('characters a font only pretends to contain use a fallback', () => {
+  const a = app(), css = asset('font-library.css');
+  const has = (font, ch) => a.run(`hasGlyph(coverageFor('${font}'),${ch.codePointAt(0)})`);
+  for (const ch of 'äöüÄÖÜß') assert.equal(has('liyu', ch), false, ch);
+  assert.equal(has('bakudai', '·'), false);
+  for (const ch of '围棋圍') assert.equal(has('liyu', ch), true, ch);
+  for (const face of ['Go liyu', 'Go bakudai', 'Go masa']) assert.match(css, new RegExp(`"${face}"[^}]*unicode-range:U\\+0-`));
 });

@@ -1,5 +1,11 @@
 # Generated poster backgrounds
 
+## Neon Go cleanup prompt
+
+Created with the built-in image generation tool from the user-supplied poster. Final saved background: `neon-go-challenge.png`.
+
+Use case: precise-object-edit. EDIT TARGET: the attached completed dark blue/orange Go tournament poster. Produce the same portrait poster as a CLEAN TEXT-FREE TEMPLATE BACKGROUND. Preserve the entire illustration, framing, navy and warm orange lighting, cinematic perspective wooden Go board, two foreground biconvex black and ivory stones, faint concentric luminous rings around the white stone, distant defocused stones, elegant electric-cyan and warm-orange curved light streaks, low dotted wave pattern, and the fine white line-art German Brandenburg Gate at bottom left and Hong Kong skyline bottom right. Keep all their positions and scale. Remove ALL text, letters and numbers everywhere: the top eyebrow and year, large Chinese title, English subtitle, Chinese subtitle, date, both team names and English team captions, all sixteen Demo Player labels and all ranks, and bottom Chinese footer. Remove calendar icon, the two circular flag emblems by team headings, all thin rules/dividers tied to text, and the cyan double slash next to subtitle; these will be drawn by code in editable overlay. Reconstruct the underlying dark blue/wood scene cleanly where text was removed. Preserve quiet dark upper-left title space and two subdued mid-height roster zones with no baked-in panels or tables. Keep no people, portraits, new stones, chess pieces, words, annotation, logo, watermark or UI. Do not change the wood, stone positions, architectural line drawings, light arcs, colour balance or overall premium youthful esports poster atmosphere. Output only the clean background artwork, preferably A4 portrait proportions.
+
 ## Golden panorama cleanup prompt
 
 Use case: precise-object-edit. Clean the attached finished poster into a reusable text-free background, preserving the original design as closely as possible. Keep the airy pale blue and ivory palette, warm sunrise, gold ginkgo leaves top left, pink bauhinia flower branch on right, elegant thin gold circular brush arcs in upper title area, south German hilltop castle and vineyards on the left, misty hills meeting the Hong Kong skyline and Victoria Harbour with ferry on the right, and the large perspective wooden Go board with its existing five black/white stones in the lower foreground. Keep soft refined photorealistic illustration, light wood texture, depth of field, pale bottom mountains and spacious sky. Remove ALL text and typography everywhere: country heading, GO FRIENDSHIP MATCH, YOUTH EXCHANGE, Chinese subtitle, dates, player count and exchange slogans. Remove all small bottom metadata icons, their separator rules, and the thin navy horizontal text divider lines in the top area; restore clean sky or pale ivory background under these removed objects. Preserve only the gold brush arcs as decorative strokes, not text dividers. Absolutely no player roster, team panels, participant portraits, name fields, tables or people. Do not introduce any extra stones or chess pieces. Deliver portrait A4 background artwork only, with clear upper negative space and pale bottom space for editable title/date/footer later, no letters, words, numbers, logos or watermark.
@@ -33,7 +39,9 @@ Created with the built-in image generation tool on 13 December 2026. All scenery
 
 - `golden-panorama.png`: airy gold/blue landscape from the supplied design, cleaned of baked-in text and metadata; panorama has no roster.
 
-Run `node scripts/pack-artwork.mjs` to repack exactly these three images as embedded data URLs in `assets/artwork.js`. Deployment includes the bundle, not source images or participant files. The removed `cityboard` and `journey` themes are migrated to `friendship` when reopening an old project.
+- `neon-go-challenge.png`: text-free navy/cyan/orange background cleaned from the supplied tournament design; editor draws all titles and rosters.
+
+Run `node scripts/pack-artwork.mjs` to repack exactly these four images as embedded data URLs in `assets/artwork.js`. Deployment includes the bundle, not source images or participant files. The removed `cityboard` and `journey` themes are migrated to `friendship` when reopening an old project.
 
 ## Dark board prompt
 

@@ -4,6 +4,7 @@
 !assets/artwork/dark-go-six-stones-v3.png
 !assets/artwork/ink-friendship.png
 !assets/artwork/golden-panorama.png
+!assets/artwork/neon-go-challenge.png
 *.jpg
 *.jpeg
 *.webp
@@ -18,4 +19,14 @@ node_modules/
 _site/
 test-results/
 .DS_Store
+.tools/
+!assets/fonts/licenses/tsanger.pdf
+!assets/fonts/previews/brush.png
+!assets/fonts/previews/masa.png
+!assets/fonts/previews/bakudai.png
+!assets/fonts/previews/yunyou.png
+!assets/fonts/previews/tsanger.png
+!assets/fonts/previews/liyu.png
+!assets/fonts/previews/source-sans.png
+!assets/fonts/previews/source-serif.png
 Thumbs.db

@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Font name previews (maintainer only)</title>
+<!-- Serve the project folder locally, open this page and save each image to assets/fonts/previews. Not deployed. -->
+<link rel="stylesheet" href="../assets/brush-font.css"><link rel="stylesheet" href="../assets/font-library.css">
+<script src="../assets/font-library.js"></script><body><script>
+// Ordinary raster text, drawn from the unmodified fonts with the app's own fallback order.
+async function render(){
+  const result={};
+  for(const [key,entry] of Object.entries(FONT_LIBRARY)){
+    const title=entry.labels.tw.split('（')[0],family=entry.family+(entry.range?' HC':'');
+    const font=`400 48px "${family}","Go source-sans HC"`;
+    await Promise.all([document.fonts.load(`400 48px "${family}"`,title),document.fonts.load('400 48px "Go source-sans HC"',title)]);
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d');g.font=font;
+    canvas.width=Math.min(700,Math.ceil(g.measureText(title).width)+12);canvas.height=72;
+    g.font=font;g.fillStyle='#183a2f';g.textBaseline='middle';g.fillText(title,4,38);
+    const image=new Image();image.src=result[key]=canvas.toDataURL('image/png');image.title=key+'.png';
+    const link=document.createElement('a');link.href=image.src;link.download=key+'.png';link.style.display='block';link.append(image);document.body.append(link);
+  }
+  return result;
+}
+const previews=render();
+</script>

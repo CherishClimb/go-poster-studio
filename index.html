@@ -151,6 +151,23 @@ function verticalTitle(g,text,x,y,size,color,face,maxHeight){
   const characters=Array.from(text),step=Math.min(size*1.12,maxHeight/Math.max(1,characters.length));
   characters.forEach((character,i)=>txt(g,character,x,y+i*step,Math.min(size,step*.94),color,400,'center',size*1.2,false,face));
 }
+function goPosition(g,x,y,size,p,n=9){
+  // A real Go grid and a sample position, drawn locally at export resolution.
+  const margin=size*.11,step=(size-2*margin)/(n-1),wood=state.theme==='gold'?'#d9bc83':'#ecd2a7';
+  fillRound(g,x,y,size,size,Math.max(4,size*.025),wood);
+  g.save();g.strokeStyle='#786443';g.lineWidth=.85;
+  for(let i=0;i<n;i++){
+    line(g,x+margin+i*step,y+margin,x+margin+i*step,y+size-margin,'#786443',.85);
+    line(g,x+margin,y+margin+i*step,x+size-margin,y+margin+i*step,'#786443',.85);
+  }
+  const near=n===9?2:3,far=n-1-near,mid=(n-1)/2;
+  for(const [a,b] of [[near,near],[far,near],[near,far],[far,far],[mid,mid]])circle(g,x+margin+a*step,y+margin+b*step,Math.max(1.3,step*.09),'#675338');
+  const moves=n===9?
+    [[2,2,0],[6,2,1],[2,6,0],[6,6,1],[2,5,1],[3,5,0],[1,6,1],[3,6,0],[5,2,0],[5,3,1],[6,3,0],[5,6,0]]:
+    [[3,3,0],[9,3,1],[3,9,0],[9,9,1],[2,8,1],[3,8,0],[2,9,1],[4,9,0],[2,10,1],[3,10,0],[9,4,0],[8,3,1],[8,9,0],[9,8,1]];
+  for(const [a,b,white] of moves)stone(g,x+margin+a*step,y+margin+b*step,step*.45,Boolean(white),p);
+  g.restore();
+}
 function drawScrollPoster(g,p){
   // Reference-inspired calligraphy with a quiet network motif, without photographs.
   g.save();g.globalAlpha=.4;
@@ -163,8 +180,9 @@ function drawScrollPoster(g,p){
   verticalTitle(g,chars.slice(middle).join(''),478,111,size,p.text,face,290);
   g.fillStyle='#b6413e';fillRound(g,655,102,40,90,15,'#b6413e');
   verticalTitle(g,'青春',675,126,24,'#fff8ed','brush',58);
-  gate(g,112,305,126,p.a);bauhinia(g,288,342,36,'#b6413e');
-  for(let i=0;i<3;i++){g.fillStyle=['#252a2d','#c4403e','#e7b848'][i];g.fillRect(113+i*42,382,42,5)}
+  goPosition(g,84,101,267,p,13);
+  gate(g,115,385,57,p.a);bauhinia(g,294,400,21,'#b6413e');
+  for(let i=0;i<3;i++){g.fillStyle=['#252a2d','#c4403e','#e7b848'][i];g.fillRect(115+i*19,420,19,3)}
   fieldText(g,'subtitle',420,440,27,p.head,600,'center',680);
   fieldText(g,'date',420,477,17,p.muted,450,'center',680);
   rosterColumns(g,p,{y:572,step:57});
@@ -205,11 +223,12 @@ function drawTextPoster(g,p){
   }
   if(state.theme==='scroll'&&state.lang!=='de'){drawScrollPoster(g,p);return}
   const light=state.theme==='seal',titleColor=light?'#fff5e8':p.text,muted=light?'#f4d8c8':p.muted;
-  const left=state.theme==='blueprint',x=left?62:420,align=left?'left':'center';
-  fieldText(g,'eyebrow',x,67,17,muted,600,align,716);
-  fieldText(g,'title',x,146,state.lang==='de'?40:55,titleColor,700,align,716,2,true);
-  fieldText(g,'subtitle',x,226,28,light?'#fff5e8':p.head,600,align,716);
-  fieldText(g,'date',x,267,17,muted,450,align,716);
+  const left=state.theme==='blueprint',x=left?62:326,align=left?'left':'center';
+  goPosition(g,610,91,174,p);
+  fieldText(g,'eyebrow',x,67,17,muted,600,align,508);
+  fieldText(g,'title',x,146,state.lang==='de'?40:55,titleColor,700,align,508,2,true);
+  fieldText(g,'subtitle',x,226,28,light?'#fff5e8':p.head,600,align,508);
+  fieldText(g,'date',x,267,17,muted,450,align,508);
   cityLink(g,p,state.theme==='seal'?322:313);
   if(state.theme==='bamboo')rosterBands(g,p);
   else if(state.theme==='blueprint')rosterGrid(g,p);

@@ -28,7 +28,7 @@ function convertScript(text,lang){
 }
 
 // Short fixed phrases where a general translator lacks the Go context.
-const GO_PHRASES=[['围棋','Go'],['以棋会友','Freundschaft durch Go'],['围棋友谊赛','Go-Freundschaftsturnier'],['围棋比赛','Go-Turnier'],['围棋擂台赛','Go-Mannschaftskampf'],['德国','Deutschland'],['香港','Hongkong'],['中国','China'],['斯图加特','Stuttgart'],['柏林','Berlin'],['线上','Online'],['待定','Termin folgt']];
+const GO_PHRASES=[['香港・德国青少年围棋友谊赛','Hongkong–Deutschland Jugend-Go-Freundschaftsturnier'],['围棋','Go'],['以棋会友','Freundschaft durch Go'],['围棋友谊赛','Go-Freundschaftsturnier'],['围棋比赛','Go-Turnier'],['围棋擂台赛','Go-Mannschaftskampf'],['德国','Deutschland'],['香港','Hongkong'],['中国','China'],['斯图加特','Stuttgart'],['柏林','Berlin'],['线上','Online'],['待定','Termin folgt']];
 const SEPARATOR=/(\s*[·×|]\s*|\n)/;
 function phrase(text,from,to){
   const a=from==='de'?1:0,b=1-a,key=text.trim().toLowerCase();
@@ -86,70 +86,143 @@ async function translateWith(translator,text,from,to){
   return to==='tw'?convertScript(out,'tw'):out;
 }
 
-// A slot is one piece of poster text. Its memory keeps the wording per language plus the
-// language it was first written in; other versions are translations of that original.
+// A slot is one piece of poster text. Its memory keeps the wording per language, the
+// language it was first written in, and which languages were edited by hand.
 function textSlots(){
-  return [...keys.map((key,i)=>({label:()=>t().labels[i],get:()=>state.fields[key],set:v=>{state.fields[key]=v},
-      memory:()=>state.translations[key],remember:m=>{if(m)state.translations[key]=m;else delete state.translations[key]},initial:lang=>I[lang].defaults[i]})),
-    ...state.extras.map((extra,i)=>({label:()=>t().extraText+' '+(i+1),get:()=>extra.text,set:v=>{extra.text=v},
-      memory:()=>extra.translations,remember:m=>{if(m)extra.translations=m;else delete extra.translations},initial:lang=>I[lang].newText}))];
+  const isInitial=initial=>(text,lang)=>text===initial(lang,false)||text===initial(lang,true);
+  return [...keys.map((key,i)=>{
+      const initial=(lang,bilingual)=>key==='title'&&bilingual&&BILINGUAL_TITLE[lang]||I[lang].defaults[i];
+      return {id:key,key,label:()=>t().labels[i],get:()=>state.fields[key],set:v=>{state.fields[key]=v},
+        getSecond:()=>state.fields2[key]||'',setSecond:v=>{if(v)state.fields2[key]=v;else delete state.fields2[key]},
+        memory:()=>state.translations[key],remember:m=>{if(m)state.translations[key]=m;else delete state.translations[key]},initial,isInitial:isInitial(initial)}}),
+    ...state.extras.map((extra,i)=>({id:'extra-'+i,extra,label:()=>t().extraText+' '+(i+1),get:()=>extra.text,set:v=>{extra.text=v},
+      getSecond:()=>extra.text2||'',setSecond:v=>{if(v)extra.text2=v;else delete extra.text2},
+      memory:()=>extra.translations,remember:m=>{if(m)extra.translations=m;else delete extra.translations},initial:lang=>I[lang].newText,isInitial:isInitial(lang=>I[lang].newText)}))];
 }
-// Call before storing typed text. Editing the original outdates its translations;
-// editing a translation only changes that language.
-function noteEdit(slot){
-  const memory=slot.memory();if(!memory)return;
-  if(memory.origin===state.lang||memory.texts[memory.origin]===slot.initial(memory.origin))slot.remember(null);
+// Wording the user wrote or corrected; it is never replaced automatically.
+const isAuthored=(slot,memory,lang)=>Boolean(memory.manual?.[lang])||lang===memory.origin&&!slot.isInitial(memory.texts[lang],lang);
+// Call before storing typed text. role 1 is the second language of a bilingual poster.
+function noteEdit(slot,role=0){
+  const lang=role?state.second:state.lang;let memory=slot.memory();
+  if(!state.second){
+    // Editing the original outdates its translations; editing a translation changes only itself.
+    if(!memory)return;
+    if(memory.origin===lang||slot.isInitial(memory.texts[memory.origin],memory.origin))slot.remember(null);
+    else(memory.manual??={})[lang]=true;
+    return;
+  }
+  if(!memory){memory={origin:state.lang,texts:{}};slot.remember(memory)}
+  memory.texts[memory.origin]??=slot.get();
+  if(!role){
+    for(const hidden of Object.keys(memory.texts))if(hidden!==lang&&hidden!==state.second&&!isAuthored(slot,memory,hidden))delete memory.texts[hidden];
+    if(!isAuthored(slot,memory,memory.origin)||memory.texts[memory.origin]===undefined)memory.origin=lang;
+    memory.texts[lang]??=slot.get();
+  }
+  (memory.manual??={})[lang]=true;
 }
 function parseTranslations(value){
   if(!record(value)||!Object.hasOwn(I,value.origin)||!record(value.texts)||typeof value.texts[value.origin]!=='string')return null;
-  return {origin:value.origin,texts:Object.fromEntries(Object.keys(I).filter(lang=>typeof value.texts[lang]==='string').map(lang=>[lang,str(value.texts[lang])]))};
+  const manual=record(value.manual)?Object.keys(I).filter(lang=>value.manual[lang]===true):[];
+  return {origin:value.origin,texts:Object.fromEntries(Object.keys(I).filter(lang=>typeof value.texts[lang]==='string').map(lang=>[lang,str(value.texts[lang])])),
+    ...(manual.length?{manual:Object.fromEntries(manual.map(lang=>[lang,true]))}:{})};
 }
-let translationRun=0,translationJob=null;
-function startTranslator(from,to,run){
+// One group covers a language change and the edits made while it is still translating, so they
+// share translators and one final message. A later language or project change replaces it.
+let translation,translationJob=null;
+const newTranslation=()=>translation={project:state,jobs:0,failed:[],translators:new Map()};
+const isCurrent=group=>group===translation&&group.project===state;
+function startTranslator(from,to,group){
   // Must be called straight from the user's action: a first-time language pack needs it.
   if(typeof Translator==='undefined')return Promise.reject(Error('No on-device translator'));
   return Translator.create({sourceLanguage:from==='de'?'de':'zh',targetLanguage:to==='de'?'de':'zh',monitor(m){
-    m.addEventListener('downloadprogress',e=>{if(run===translationRun&&e.loaded<1)msg(tt().preparing+Math.round(e.loaded*100)+' %')});
+    m.addEventListener('downloadprogress',e=>{if(isCurrent(group)&&e.loaded<1)msg(tt().preparing+Math.round(e.loaded*100)+' %')});
   }});
 }
-function changeLang(lang){
-  const from=state.lang,run=++translationRun,project=state,pending=[];
-  if(from===lang)return translationJob;
+const listLabels=labels=>labels.join(state.lang==='de'?', ':'、');
+// mode is one language, or "primary-secondary" for a bilingual poster.
+function changeLang(mode){
+  const [lang,second=null]=mode.split('-'),from=state.lang,fromSecond=state.second,pending=[];
+  if(mode===languageMode())return translationJob;
+  const group=newTranslation();
   for(const slot of textSlots()){
-    const text=slot.get(),memory=slot.memory()||{origin:from,texts:{}};
-    const original=memory.texts[memory.origin];
-    // Text still waiting for a translation is not a version in this language.
-    if(from===memory.origin||text!==original)memory.texts[from]=text;
-    const source=memory.texts[memory.origin];
-    let next=memory.texts[lang];
-    if(next===undefined)next=source===slot.initial(memory.origin)?slot.initial(lang):translateLocally(source,memory.origin,lang);
-    if(next===null){pending.push({slot,memory,source,from:memory.origin});next=source}else memory.texts[lang]=next;
-    slot.remember(memory);slot.set(next);
+    const memory=slot.memory()||{origin:from,texts:{}},original=memory.texts[memory.origin];
+    const keep=(shown,text)=>{
+      // Text still waiting for a translation is not a version in this language.
+      if(shown===memory.origin||text!==original)memory.texts[shown]=text;
+    };
+    keep(from,slot.get());
+    if(fromSecond&&(slot.getSecond()||memory.manual?.[fromSecond]))keep(fromSecond,slot.getSecond());
+    const source=memory.texts[memory.origin],plain=slot.isInitial(source,memory.origin);
+    const wording=(target,role)=>{
+      const stored=memory.texts[target];
+      // A second text left empty on purpose stays hidden there, but a main text needs wording.
+      if(stored!==undefined&&!(plain&&slot.isInitial(stored,target))&&(stored||role||!source))return stored;
+      const next=plain?slot.initial(target,Boolean(second)):translateLocally(source,memory.origin,target);
+      if(next===null)pending.push({slot,memory,source,target,role});else memory.texts[target]=next;
+      return next;
+    };
+    const first=wording(lang,0),below=second?wording(second,1):null;
+    slot.remember(memory);slot.set(first===null?source:first);slot.setSecond(below||'');
   }
-  state.lang=lang;
-  // Start translators now, while the language menu still counts as a user action.
-  const translators=new Map();
-  for(const item of pending){const source=item.from==='de'?'de':'zh';if(!translators.has(source)){const ready=startTranslator(item.from,lang,run);ready.catch(()=>{});translators.set(source,ready)}}
+  const swap=(second||fromSecond)&&writingSystem(lang)!==writingSystem(from);
+  state.lang=lang;state.second=second;if(swap)exchangeStyles();
+  return translationJob=translatePending(pending,group);
+}
+// Must be called straight from the user's action so a first-time language pack may download.
+function translatePending(pending,group){
+  const pair=({memory,target,from=memory.origin})=>writingSystem(from)+'-'+writingSystem(target);
+  for(const item of pending){
+    const key=pair(item);if(group.translators.has(key))continue;
+    const ready=startTranslator(item.from||item.memory.origin,item.target,group);group.translators.set(key,ready);
+    // After a failure the next edit may try again.
+    ready.catch(()=>group.translators.delete(key));
+  }
+  const ready=pending.map(item=>group.translators.get(pair(item)));
   build();msg(pending.length?tt().translating:'');
-  return translationJob=(async()=>{
-    const failed=[];
-    for(const {slot,memory,source,from:origin} of pending){
-      let result=null;
-      try{result=await translateWith(await translators.get(origin==='de'?'de':'zh'),source,origin,lang)}catch{}
+  if(!pending.length)return Promise.resolve();
+  group.jobs++;
+  return (async()=>{
+    for(const [i,item] of pending.entries()){
+      const {slot,memory,source,target,role,from=memory.origin}=item;let result=null;
+      try{result=await translateWith(await ready[i],source,from,target)}catch{}
       // Ignore late results after another language change, project change or manual edit.
-      if(run!==translationRun||state!==project)return;
-      if(slot.memory()!==memory||slot.get()!==source)continue;
-      if(result===null)failed.push(slot.label());else{memory.texts[lang]=result;slot.set(result)}
+      if(!isCurrent(group))break;
+      if(slot.memory()!==memory||(role?slot.getSecond()!==''||memory.manual?.[target]||item.main!==undefined&&slot.get()!==item.main:slot.get()!==source))continue;
+      if(result===null)group.failed.push(slot.label()+(state.second?' ('+LANGUAGE_NAME[target]+')':''));
+      else{memory.texts[target]=result;if(role)slot.setSecond(result);else slot.set(result)}
     }
-    for(const ready of translators.values())ready.then(translator=>translator.destroy?.()).catch(()=>{});
-    if(!pending.length||run!==translationRun||state!==project)return;
-    refreshTexts();schedule();msg(failed.length?tt().untranslated+failed.join(state.lang==='de'?', ':'、'):tt().translated);
+    if(isCurrent(group)){refreshTexts();schedule()}
+    if(--group.jobs)return;
+    for(const translator of group.translators.values())translator.then(done=>done.destroy?.()).catch(()=>{});
+    const failed=[...new Set(group.failed)];group.translators.clear();group.failed=[];
+    if(isCurrent(group))msg(failed.length?tt().untranslated+listLabels(failed):tt().translated);
   })();
+}
+// Bilingual only: bring second texts in line with the main text, except hand-written ones.
+function updateSecond(slots,force=false){
+  if(!state.second)return null;
+  const second=state.second,lang=state.lang,pending=[],kept=[];
+  for(const slot of slots){
+    let memory=slot.memory();const source=slot.get();
+    if(memory&&isAuthored(slot,memory,second)&&!force){kept.push(slot.label());continue}
+    if(!memory||force){memory={origin:lang,texts:{[lang]:source},manual:memory?.manual?.[lang]?{[lang]:true}:undefined};if(!memory.manual)delete memory.manual;slot.remember(memory)}
+    const next=slot.isInitial(source,lang)?slot.initial(second,true):translateLocally(source,lang,second);
+    if(next===null){slot.setSecond('');delete memory.texts[second];pending.push({slot,memory,source,target:second,role:1,from:lang,main:source})}
+    else{memory.texts[second]=next;slot.setSecond(next)}
+  }
+  if(pending.length)return translationJob=translatePending(pending,translation?.project===state?translation:newTranslation());
+  refreshTexts();schedule();msg(kept.length?bt().kept+listLabels(kept):'');return null;
 }
 // Update visible inputs in place so a finished translation never moves keyboard focus.
 function refreshTexts(){
-  const slots=textSlots();
-  document.querySelectorAll('[data-slot]').forEach(input=>{const text=slots[input.dataset.slot]?.get();if(text!==undefined&&input.value!==text)input.value=text});
+  const slots=textSlots(),fill=(selector,read)=>document.querySelectorAll(selector).forEach(input=>{const text=read(input);if(text!==undefined&&input.value!==text)input.value=text});
+  fill('[data-slot]',input=>slots[input.dataset.slot]?.get());fill('[data-second]',input=>slots[input.dataset.second]?.getSecond());
   showTeamNames();
 }
-function retranslateFromCurrent(){translationRun++;for(const slot of textSlots())slot.remember(null);msg(tt().retranslateDone)}
+function retranslateFromCurrent(){
+  if(state.second){
+    const slots=textSlots(),edited=slots.some(slot=>slot.memory()&&isAuthored(slot,slot.memory(),state.second));
+    return edited&&!confirm(bt().confirmUpdate)?null:updateSecond(slots,true);
+  }
+  newTranslation();for(const slot of textSlots())slot.remember(null);msg(tt().retranslateDone);
+}

@@ -75,7 +75,9 @@ async function openProject(entry){
 }
 function newProject(){
   if(!mayReplace())return false;
-  const lang=state.lang;state=defaultState(lang);images.clear();currentProject=null;markSaved();build();msg('');return true;
+  const mode=languageMode();state=defaultState(state.lang);images.clear();currentProject=null;
+  if(mode===state.lang)build();else changeLang(mode);
+  markSaved();msg('');return true;
 }
 function projectButton(text,action,label){const b=el('button');b.type='button';b.textContent=text;if(label)b.setAttribute('aria-label',label);b.onclick=action;return b}
 async function buildProjectList(){

@@ -2,7 +2,8 @@
 let fontRequests=null;
 const loadedFonts=new Map();
 const fontLabel=key=>FONT_LIBRARY[key]?.labels[state.lang]||t().fontNames[fontOptions.indexOf(key)]||key;
-const fontRegion=()=>state.lang==='tw'?'HC':'SC';
+const usesTraditional=()=>state.lang==='tw'||state.second==='tw';
+const fontRegion=()=>usesTraditional()?'HC':'SC';
 function fontInfo(key,requested=400){
   const entry=FONT_LIBRARY[key];
   const weight=entry?.range?Math.max(entry.range[0],Math.min(entry.range[1],requested)):

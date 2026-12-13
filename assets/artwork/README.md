@@ -37,7 +37,7 @@ Created with the built-in image generation tool on 13 December 2026. All scenery
 - `dark-go-six-stones-v3.png`: six-stone oblique wooden board background for `arena`.
 - `ink-friendship.png`: watercolor and parchment friendship poster with blank title and roster areas for `friendship`, cleaned from the user-supplied design.
 
-- `golden-panorama.png`: airy gold/blue landscape from the supplied design, cleaned of baked-in text and metadata; panorama has no roster.
+- `golden-panorama.png`: airy gold/blue landscape from the supplied design, cleaned of baked-in text and metadata; panorama has no roster; the landscape template reuses the same file with a taller sky for its roster.
 
 - `neon-go-challenge.png`: text-free navy/cyan/orange background cleaned from the supplied tournament design; editor draws all titles and rosters.
 

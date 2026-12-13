@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const asset = name => readFileSync(new URL(`../assets/${name}`, import.meta.url), 'utf8');
-const modules = ['font-library.js', 'font-controls.js', 'script-conversion.js', 'text-translation.js', 'project-library.js'].map(asset);
+const modules = ['font-library.js', 'font-controls.js', 'script-conversion.js', 'text-translation.js', 'bilingual.js', 'project-library.js'].map(asset);
 
 // Small DOM/canvas doubles let the actual standalone script run without dependencies.
 function app(globals = {}) {
@@ -43,10 +43,10 @@ function app(globals = {}) {
   return { run: code => vm.runInContext(code, sandbox), nodes, text };
 }
 
-test('all fourteen designs render expected content in all three languages', () => {
+test('all fifteen designs render expected content in all three languages', () => {
   const a = app();
   a.run("state.players.forEach((p,i)=>{p.name='Test Player '+i;p.rank=i%2?'1d':'8k'});state.fields.title='Test title';state.extras=[{text:'Extra text',x:50,y:55,size:16,color:'#123456',align:'center'}]");
-  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'friendship', 'panorama', 'neon']) {
+  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'friendship', 'panorama', 'landscape', 'neon']) {
     a.text.length = 0;
     a.run(`state.lang='${lang}';state.theme='${theme}';build();draw(document.createElement('canvas'),3)`);
     const rendered = a.text.map(row => row[0]);
@@ -141,7 +141,7 @@ test('page policy blocks remote connections, remote images and forms', () => {
 test('new templates never draw or decode participant photos', async () => {
   const a = app();
   a.run("state.players[0].photo='data:image/png;base64,broken';photo=()=>{throw Error('Photo rendered')};imageFor=()=>{throw Error('Photo requested')}");
-  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','friendship','panorama','neon']) {
+  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','friendship','panorama','landscape','neon']) {
     a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
     await a.run('exportCanvas()');
     a.run('buildPlayers()');
@@ -395,6 +395,7 @@ test('saved translations survive a round trip and malformed ones are dropped', a
 
 test('interface wording exists in every language', () => {
   const a = app();
+  assert.equal(a.run('Object.keys(BILINGUAL_TEXT.tw).sort().join()'), a.run('Object.keys(BILINGUAL_TEXT.de).sort().join()'));
   for (const table of ['PROJECT_TEXT', 'TRANSLATION_TEXT', 'I']) {
     const keys = lang => a.run(`Object.keys(${table}.${lang}).sort().join()`);
     assert.equal(keys('tw'), keys('zh')); assert.equal(keys('de'), keys('zh'));
@@ -429,4 +430,200 @@ test('characters a font only pretends to contain use a fallback', () => {
   assert.equal(has('bakudai', '·'), false);
   for (const ch of '围棋圍') assert.equal(has('liyu', ch), true, ch);
   for (const face of ['Go liyu', 'Go bakudai', 'Go masa']) assert.match(css, new RegExp(`"${face}"[^}]*unicode-range:U\\+0-`));
+});
+
+const bilingualModes = ['tw-de', 'de-tw'];
+const themeList = ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'friendship', 'panorama', 'landscape', 'neon'];
+
+test('the language menu offers both bilingual modes', () => {
+  assert.deepEqual([...html.matchAll(/<option value="([\w-]+)">([^<]+)</g)].map(m => m.slice(1)), [
+    ['de', 'Deutsch'], ['zh', '简体中文'], ['tw', '繁體中文'], ['tw-de', '雙語：繁體中文 / Deutsch'], ['de-tw', 'Zweisprachig: Deutsch / 繁體中文']]);
+});
+
+test('bilingual modes fill both languages with the requested hierarchy', async () => {
+  const a = app();
+  await a.run("changeLang('tw-de')");
+  assert.equal(a.run('state.fields.title'), '香港・德國青少年圍棋友誼賽');
+  assert.equal(a.run('state.fields2.title'), 'Hongkong–Deutschland Jugend-Go-Freundschaftsturnier');
+  assert.equal(a.run('state.fields2.team1'), 'Team Deutschland');
+  await a.run("changeLang('de-tw')");
+  assert.equal(a.run('state.fields.title'), 'Hongkong–Deutschland Jugend-Go-Freundschaftsturnier');
+  assert.equal(a.run('state.fields2.title'), '香港・德國青少年圍棋友誼賽');
+  for (const key of a.run('keys.join()').split(',')) assert.ok(a.run(`state.fields2.${key}`), key);
+  await a.run("changeLang('zh')");
+  assert.equal(a.run('state.fields.title'), '香港德国青少年网络围棋擂台赛');
+  assert.equal(a.run('Object.keys(state.fields2).length'), 0);
+});
+
+test('every template draws the second language below the first, smaller, and players once', async () => {
+  for (const mode of bilingualModes) {
+    const a = app();
+    await a.run(`changeLang('${mode}')`);
+    a.run("state.players.forEach((p,i)=>{p.name='Player '+i;p.rank='R'+i});for(const k of keys){state.fields[k]='1'+k;state.fields2[k]='2'+k};state.extras=[{text:'1extra',text2:'2extra',x:50,y:50,size:20,color:'#123456',align:'center',font:'inherit'}];globalThis.rows=[];const real=txt;txt=(g,text,x,y,size,...rest)=>{rows.push({text,y,size});real(g,text,x,y,size,...rest)}");
+    for (const theme of themeList) {
+      a.run(`state.theme='${theme}';rows.length=0;draw(document.createElement('canvas'))`);
+      const rows = JSON.parse(a.run('JSON.stringify(rows)'));
+      const roster = theme !== 'panorama';
+      for (const key of [...a.run('keys.join()').split(','), 'extra']) {
+        if (!roster && key.startsWith('team')) continue;
+        const second = rows.filter(r => r.text === '2' + key);
+        assert.equal(second.length, 1, `${mode} ${theme} ${key}`);
+        // The scroll title is vertical, one character per row.
+        if (theme === 'scroll' && key === 'title' && mode === 'tw-de') { assert.ok(rows.filter(r => r.text.length === 1).every(r => r.y < second[0].y)); continue; }
+        const first = rows.filter(r => r.text === '1' + key);
+        assert.equal(first.length, 1, `${mode} ${theme} ${key}`);
+        const gap = second[0].y - first[0].y, ratio = second[0].size / first[0].size;
+        assert.ok(gap > 0 && gap < first[0].size * 1.8, `${mode} ${theme} ${key} gap ${gap}`);
+        assert.ok(ratio >= .59 && ratio <= .92, `${mode} ${theme} ${key} ratio ${ratio}`);
+        if (first[0].size >= 18) assert.ok(ratio <= .7, `${mode} ${theme} ${key} ratio ${ratio}`);
+      }
+      for (let i = 0; i < 16; i++) for (const text of [`Player ${i}`, `R${i}`]) assert.equal(rows.filter(r => r.text === text).length, roster ? 1 : 0);
+    }
+  }
+});
+
+test('lines break between words, never inside a German word or before punctuation', () => {
+  const a = app();
+  const lines = (text, n) => JSON.parse(a.run(`(()=>{const list=pieces(${JSON.stringify(text)});list.forEach(p=>p.width=p.text.length);return JSON.stringify(partition(list,${n},1)?.map(r=>r.text))})()`));
+  assert.deepEqual(lines('Hongkong–Deutschland Jugend-Go-Freundschaftsturnier', 2), ['Hongkong–Deutschland', 'Jugend-Go-Freundschaftsturnier']);
+  assert.deepEqual(lines('香港・德國青少年圍棋友誼賽', 2), ['香港・德國青少年', '圍棋友誼賽']);
+  assert.deepEqual(lines('Oben\nUnten', 2), ['Oben', 'Unten']);
+  assert.equal(a.run("pieces('Freundschaftsturnier').length"), 1);
+  for (const row of lines('一盤棋，一份友誼。歡迎參加！', 3)) assert.doesNotMatch(row, /^[，。！]/);
+});
+
+test('second-language font, size, weight and color are independent and follow their text', async () => {
+  const a = app();
+  await a.run("changeLang('tw-de')");
+  a.run("state.theme='seal';state.typography.fonts.title='masa';state.typography.sizes.title=44;state.style2={fonts:{title:'source-serif'},sizes:{title:20},weights:{title:800},colors:{title:'#00aa00'}}");
+  const styles = () => JSON.parse(a.run("JSON.stringify(unitStyles({key:'title',size:50,color:'#111111',weight:700}))"));
+  assert.deepEqual(styles().map(s => [s.face, s.size, s.color]), [['masa', 44, '#111111'], ['source-serif', 20, '#00aa00']]);
+  assert.equal(styles()[1].weight, 800);
+  await a.run("changeLang('de-tw')");
+  assert.deepEqual(styles().map(s => [s.face, s.size, s.color]), [['source-serif', 44, '#00aa00'], ['masa', 20, '#00aa00']]);
+  await a.run("changeLang('tw-de')");
+  assert.deepEqual(styles().map(s => s.face), ['masa', 'source-serif']);
+});
+
+test('calligraphy stays with Chinese while German is clean by default', async () => {
+  const a = app();
+  for (const theme of ['scroll', 'seal', 'friendship']) {
+    await a.run(`changeLang('tw-de');state.theme='${theme}'`);
+    assert.deepEqual(JSON.parse(a.run("JSON.stringify(unitStyles({key:'title',size:50}).map(s=>s.face))")), ['brush', 'sans']);
+    await a.run("changeLang('de-tw')");
+    assert.deepEqual(JSON.parse(a.run("JSON.stringify(unitStyles({key:'title',size:50}).map(s=>s.face))")), ['sans', 'brush']);
+  }
+  a.run("state.typography.font='masa'");
+  assert.equal(a.run("bilingualFace('inherit','de','title')"), 'sans');
+  assert.equal(a.run("resolvedFace(bilingualFace('inherit','tw','title'))"), 'masa');
+});
+
+test('hand-written text in either language survives every mode change', async () => {
+  const { Translator } = translator({ '春季賽': 'Auto', '春季赛': 'Auto' });
+  const a = app({ Translator });
+  await a.run("changeLang('tw-de')");
+  a.run("{const s=textSlots()[1];noteEdit(s);s.set('春季賽');noteEdit(s,1);s.setSecond('Mein Frühling')}");
+  for (const mode of ['de-tw', 'de', 'tw-de', 'tw', 'zh', 'de-tw', 'tw-de']) await a.run(`changeLang('${mode}')`);
+  assert.equal(a.run('state.fields.title'), '春季賽');
+  assert.equal(a.run('state.fields2.title'), 'Mein Frühling');
+  await a.run("changeLang('de')");
+  assert.equal(a.run('state.fields.title'), 'Mein Frühling');
+});
+
+test('a changed main text refreshes the second language unless it was edited by hand', async () => {
+  const { Translator } = translator({ '春季赛': 'Frühling', '秋季赛': 'Herbst' });
+  const a = app({ Translator });
+  await a.run("changeLang('tw-de')");
+  const edit = text => a.run(`(()=>{const s=textSlots()[1];noteEdit(s);s.set('${text}');return updateSecond([s])})()`);
+  await edit('春季賽'); assert.equal(a.run('state.fields2.title'), 'Frühling');
+  await edit('秋季賽'); assert.equal(a.run('state.fields2.title'), 'Herbst');
+  a.run("{const s=textSlots()[1];noteEdit(s,1);s.setSecond('Eigener Titel')}");
+  await edit('春季賽'); assert.equal(a.run('state.fields2.title'), 'Eigener Titel');
+  assert.match(a.nodes.get('#status').textContent, /主標題/);
+  await a.run('retranslateFromCurrent()');
+  assert.equal(a.run('state.fields2.title'), 'Frühling');
+});
+
+test('an original German title is not overwritten when its Chinese translation is corrected', async () => {
+  const { Translator } = translator({ 'Frühlingsturnier': '春季赛', '春季锦标赛': 'Falsch' });
+  const a = app({ Translator });
+  a.run("changeLang('de');{const s=textSlots()[1];noteEdit(s);s.set('Frühlingsturnier')}");
+  await a.run("changeLang('tw-de')");
+  assert.deepEqual([a.run('state.fields.title'), a.run('state.fields2.title')], ['春季賽', 'Frühlingsturnier']);
+  await a.run("(()=>{const s=textSlots()[1];noteEdit(s);s.set('春季錦標賽');return updateSecond([s])})()");
+  assert.equal(a.run('state.fields2.title'), 'Frühlingsturnier');
+});
+
+test('a second text emptied on purpose stays hidden and missing translators are named', async () => {
+  const a = app();
+  await a.run("changeLang('tw-de')");
+  a.run("{const s=textSlots()[0];noteEdit(s,1);s.setSecond('')}");
+  await a.run("changeLang('tw')"); await a.run("changeLang('tw-de')");
+  assert.equal(a.run('state.fields2.eyebrow'), undefined);
+  a.run("state.theme='ink'"); a.text.length = 0; a.run("draw(document.createElement('canvas'))");
+  assert.ok(a.text.some(row => row[0] === '以棋會友 · 2027'));
+  await a.run("(()=>{const s=textSlots()[1];noteEdit(s);s.set('春季賽');return updateSecond([s])})()");
+  assert.equal(a.run('state.fields2.title'), undefined);
+  assert.match(a.nodes.get('#status').textContent, /主標題 \(Deutsch\)/);
+});
+
+test('bilingual projects round trip and invalid bilingual data is dropped', async () => {
+  const a = app();
+  await a.run("changeLang('tw-de')");
+  a.run("{const s=textSlots()[1];noteEdit(s,1);s.setSecond('Eigener Titel')};state.style2.colors.title='#aabbcc';state.style2.sizes.team1=14;state.extras=[{text:'甲',text2:'A',font2:'sans',size2:12,weight2:700,color2:'#112233',x:1,y:1,size:9,color:'#123456',align:'left',font:'inherit'}]");
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(parseProject(JSON.parse(JSON.stringify({version:1,...state}))))')), JSON.parse(a.run('JSON.stringify(state)')));
+  const bad = JSON.parse(a.run("JSON.stringify(parseProject({version:1,...state,second:'zh',style2:{fonts:{title:'url(x)'},colors:{title:'red'},sizes:{title:'9'}},fields2:{title:5,other:'x'}}))"));
+  assert.equal(bad.second, null);
+  assert.deepEqual([bad.style2, bad.fields2], [{ colors: {}, fonts: {}, sizes: {}, weights: {} }, {}]);
+  const old = JSON.parse(a.run("JSON.stringify(parseProject({version:1,lang:'de',theme:'ink',fields:{title:'Alt'},players:state.players,extras:[]}))"));
+  assert.equal(old.second, null);
+});
+
+test('player positions replace numbers for both teams in every language mode', async () => {
+  const labels = {
+    tw: ['先鋒', '副先鋒', '三將', '四將', '五將', '六將', '副將', '主將'], zh: ['先锋', '副先锋', '三将', '四将', '五将', '六将', '副将', '主将'],
+    de: ['Startspieler', '2. Spieler', '3. Spieler', '4. Spieler', '5. Spieler', '6. Spieler', 'Vizekapitän', 'Kapitän'],
+  };
+  const a = app();
+  for (const mode of ['zh', 'tw', 'de', ...bilingualModes]) for (const theme of themeList) {
+    await a.run(`changeLang('${mode}')`);
+    a.text.length = 0; a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
+    const drawn = a.text.map(row => row[0]);
+    for (const lang of mode.split('-')) {
+      const expected = ['arena', 'neon', 'panorama'].includes(theme) ? [] : [...labels[lang], ...labels[lang]];
+      assert.deepEqual(drawn.filter(text => labels[lang].includes(text)), expected, `${mode} ${theme}`);
+    }
+    assert.ok(!drawn.some(text => /^0[1-8]$/.test(text)), `${mode} ${theme}`);
+  }
+});
+
+test('edits made while another translation is still running are all translated', async () => {
+  let release; const pack = new Promise(resolve => { release = resolve; }); let created = 0;
+  const words = { '春季赛': 'Frühling', '欢迎大家': 'Willkommen' };
+  const a = app({ Translator: { create: async () => { created++; await pack; return { translate: async text => words[text] ?? text, destroy() {} }; } } });
+  await a.run("changeLang('tw-de')");
+  const edit = (i, text) => a.run(`(()=>{const s=textSlots()[${i}];noteEdit(s);s.set('${text}');return updateSecond([s])})()`);
+  const jobs = [edit(1, '春季賽'), edit(2, '歡迎大家')];
+  release(); await Promise.all(jobs);
+  assert.deepEqual([a.run('state.fields2.title'), a.run('state.fields2.subtitle'), created], ['Frühling', 'Willkommen', 1]);
+});
+
+test('changed wording without a translation never falls back to the outdated one', async () => {
+  const a = app();
+  await a.run("changeLang('tw-de')");
+  await a.run("(()=>{const s=textSlots()[3];noteEdit(s);s.set('三月六日');return updateSecond([s])})()");
+  for (const mode of ['de-tw', 'de', 'zh', 'tw', 'tw-de']) await a.run(`changeLang('${mode}')`);
+  assert.equal(a.run('state.fields.date'), '三月六日');
+  assert.equal(a.run('state.fields2.date'), undefined);
+});
+
+test('the golden landscape exists with and without a roster and shares one artwork', async () => {
+  const a = app();
+  for (const lang of ['zh', 'tw', 'de']) assert.equal(a.run(`I.${lang}.styles.length`), a.run('themes.length'));
+  assert.deepEqual([a.run("I.zh.styles[themes.indexOf('panorama')]"), a.run("I.zh.styles[themes.indexOf('landscape')]"), a.run("I.zh.styles[themes.indexOf('neon')]")],
+    ['金色山海 · 无名单', '金色山海 · 有名单', '蓝焰对弈 · 无照片']);
+  assert.equal(a.run("artworkFor('landscape')===artworkFor('panorama')"), true);
+  a.run("state.theme='landscape'"); assert.equal(a.run('hasRoster()&&isTextOnly()'), true);
+  assert.equal(a.run("parseProject(JSON.parse(JSON.stringify({version:1,...state}))).theme"), 'landscape');
+  await a.run('exportCanvas()');
 });

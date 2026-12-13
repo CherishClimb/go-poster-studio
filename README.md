@@ -6,7 +6,7 @@ A standalone, local-first poster editor for international Go friendship events. 
 
 ## 使用 / Nutzung
 
-Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Choose one of four photo templates or ten templates without participant photos, select a language, and edit the seven preset text fields, fill in two teams of eight players, and optionally add custom text with adjustable position, size, color and alignment. Upload a photo or illustration by clicking its placeholder. The PDF and PNG buttons download an A4 portrait poster (2520 × 3564 px). PDF is image-based, not editable text. **Save project** stores the poster under a name in this browser; **My projects** reopens it directly, so there is no file to look for. Backup files (JSON) can be exported and imported from the same window to move a poster to another computer.
+Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Choose one of four photo templates or eleven templates without participant photos, select a language, and edit the seven preset text fields, fill in two teams of eight players, and optionally add custom text with adjustable position, size, color and alignment. Upload a photo or illustration by clicking its placeholder. The PDF and PNG buttons download an A4 portrait poster (2520 × 3564 px). PDF is image-based, not editable text. **Save project** stores the poster under a name in this browser; **My projects** reopens it directly, so there is no file to look for. Backup files (JSON) can be exported and imported from the same window to move a poster to another computer.
 
 ### 保存与继续编辑
 
@@ -19,6 +19,25 @@ Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Choose on
 - 简体 ↔ 繁体（香港用字）由内置词表离线转换，适用于所有浏览器。
 - 中文 ↔ 德文使用浏览器内置的本机翻译（桌面版 Chrome）。首次使用需下载语言包，可能要几分钟；海报文字不会发送到任何服务器。其他浏览器会保留原文并提示需要手动填写的项目，填写一次后切换语言会自动记住。
 - 每种语言的措辞分别保存，切回原语言会恢复原文。修改译文只影响该语言；修改最初输入的文字后，其他语言会重新翻译。也可用「以当前文字为准，重新翻译其他语言」。机器翻译请在发布前检查。
+
+### 双语海报 / Zweisprachige Plakate
+
+语言菜单中的「**雙語：繁體中文 / Deutsch**」和「**Zweisprachig: Deutsch / 繁體中文**」让每项文字同时显示两种语言：第一语言为主，第二语言在其正下方，默认字号为主文字的 65%（小字不低于可读尺寸）。标题、队名、日期、其他短句和自定义文字均适用，十五个模板都支持；队员姓名与段级位只显示一次。
+
+- 选择双语后自动填入两种语言，之后可分别编辑文字、字体、字号、字重和颜色。第二语言留空则不显示。
+- 修改主要文字后，未手动改过的第二语言会自动更新；手动改过的保留原样，并提示检查。
+- 切换模式时，两种语言的已输入内容都会保留；字体、字重和颜色跟随文字，字号跟随主次位置。保存、重新打开和备份文件均包含双语设置。
+- 书法字体只用于中文，德文默认使用无衬线字体。长标题只在词语之间换行，必要时缩小，不会拆开德文单词。
+
+### 队员位置名称
+
+| 语言 | 第 1–8 位 |
+| --- | --- |
+| 繁體中文 | 先鋒、副先鋒、三將、四將、五將、六將、副將、主將 |
+| 简体中文 | 先锋、副先锋、三将、四将、五将、六将、副将、主将 |
+| Deutsch | Startspieler, 2. Spieler, 3. Spieler, 4. Spieler, 5. Spieler, 6. Spieler, Vizekapitän, Kapitän |
+
+双语海报中两种名称上下排列。照片模板只在未上传照片的占位框内显示位置名称；暗夜棋局、蓝焰对弈和金色山海不显示。
 
 新增六个无照片模板：**书卷擂台、朱砂双城、维港棋风、黑金擂主、柏林连线、青春擂台**。默认赛事标题为「香港德国青少年网络围棋擂台赛」。德国黑红金、勃兰登堡门、香港紫荆花形与维港天际线均使用本地 Canvas 矢量绘制，不含照片或照片占位框。切换模板不会删除已选照片；切回原模板仍可使用。
 
@@ -47,6 +66,7 @@ After the workflow succeeds, use the public URL shown in its `github-pages` depl
 | `assets/font-controls.js` | Font menu, weights, lazy loading and glyph fallback |
 | `assets/fonts/` | Font files, name previews, licenses, coverage and checksums |
 | `assets/text-translation.js` | Poster text translation and per-language wording |
+| `assets/bilingual.js` | Bilingual modes: second-language styles, line breaking and stacked layout |
 | `assets/script-conversion.js` | Generated offline Simplified/Hong Kong Traditional table (OpenCC) |
 | `assets/project-library.js` | Named projects in IndexedDB, save and open dialogs |
 | `scripts/prepare-fonts.py`, `scripts/pack-conversion.mjs` | Maintainer-only generators; sources live in ignored `.tools/` |
@@ -60,7 +80,7 @@ After the workflow succeeds, use the public URL shown in its `github-pages` depl
 
 Poster state, templates and export live in `index.html`; fonts, translation and the project library are small separate scripts. There are no JavaScript libraries. Download the entire repository folder, including `assets`, for offline use. Node 24 is needed only for development checks and the deployment script; users can open the HTML directly. For a local preview, run `python -m http.server 8766 --bind 127.0.0.1` and visit `http://127.0.0.1:8766`. This is a development file server, not an application backend.
 
-Run checks with `node --test`. These cover all fourteen designs in all three languages, poster text translation, the project library, sixteen players and ranks, custom text, preservation of edited text across language changes, project round trips and validation, corrupt-photo handling, failed PNG encoding, PDF byte offsets, privacy restrictions, photo-free rendering, typography persistence, legacy projects, artwork decoding and font-loading failures. Canvas doubles do not verify actual browser rendering; also follow the browser checklist below. When changing fixed raster art, update the exact file list in `scripts/pack-artwork.mjs`, document its origin and regenerate the bundle. Keep all personal images excluded.
+Run checks with `node --test`. These cover all fifteen designs in all three languages and both bilingual modes, player position labels, poster text translation, the project library, sixteen players and ranks, custom text, preservation of edited text across language changes, project round trips and validation, corrupt-photo handling, failed PNG encoding, PDF byte offsets, privacy restrictions, photo-free rendering, typography persistence, legacy projects, artwork decoding and font-loading failures. Canvas doubles do not verify actual browser rendering; also follow the browser checklist below. When changing fixed raster art, update the exact file list in `scripts/pack-artwork.mjs`, document its origin and regenerate the bundle. Keep all personal images excluded.
 
 ## Adding a poster template
 
@@ -68,16 +88,17 @@ Run checks with `node --test`. These cover all fourteen designs in all three lan
 2. Append its translated display name at the corresponding index of `I.zh.styles`, `I.tw.styles` and `I.de.styles`.
 3. Add a palette to `P`, using the existing keys (`bg`, `text`, `muted`, `a`, `b`, `line`, `card`, `photo`, `head`, `font`), and a matching CSS swatch class.
 4. For a photo template, add a case to `background(g,p)` for decorative canvas elements. For a photo-free template, also add the identifier to `textThemes`, add a case to `drawTextPoster(g,p)`, and reuse its roster helpers. The `typeface` palette property supplies its default font. Reuse `team()`, `photo()` and text helpers. The shared canvas is 840 × 1188 units, and exports render it at 3× resolution. Keep decorations outside text and player areas.
-5. If the template needs a layout variation, make it an explicit conditional in the relevant drawing helper; discuss substantial changes before altering existing templates. Keep the two teams of eight and the seven content fields intact.
+5. If the template needs a layout variation, make it an explicit conditional in the relevant drawing helper; discuss substantial changes before altering existing templates. Keep the two teams of eight and the seven content fields intact. For bilingual posters, draw each text with `bilingualField()` or `bilingualStack()` when `state.second` is set; both place the second language below the first within the space you give them.
 6. Add the identifier to the rendering test's theme list, then verify every language, long names, photos, custom text, save/reopen, PNG and PDF in a real browser. Add only synthetic assets to tests, never participant data.
 
 ## Browser verification checklist
 
-- Switch through all fourteen styles in German, Simplified Chinese and Traditional Chinese. Check glyphs and long German headings.
+- Switch through all fifteen styles in German, Simplified Chinese and Traditional Chinese. Check glyphs and long German headings.
 - Enter names and `8k` / `1d` ranks for both teams. Upload and remove a synthetic image; ensure it appears in the preview.
 - Edit each preset field; add text and change its position, size, color and alignment, then remove it.
 - Save a project, reload, reopen it from My projects and confirm every field, image and extra text returns. Rename and delete it.
 - Edit texts, switch through all three languages and back; confirm translations, unchanged player names and restored original wording.
+- Select both bilingual modes; edit each language and its style, switch modes and reopen a saved project. The second language must stay below the first in every template, with names and ranks shown once.
 - Export and import a backup file. Invalid JSON or corrupt embedded images must leave the current project intact.
 - Download PNG and PDF; check 2520 × 3564 px PNG and a single A4 portrait PDF with the same content. PDF text is rasterized.
 - Check a narrow mobile viewport for horizontal overflow and usable controls.
@@ -86,6 +107,8 @@ Run checks with `node --test`. These cover all fourteen designs in all three lan
 Verification on 13 December 2026: the original ten Node checks passed before deployment. The suite at that point had twenty-one checks covering all forty-two template/language combinations. Chromium browser checks confirmed language and style switching, sixteen editable names/ranks, custom text controls, local synthetic-photo selection, project saving and reopening with the photo and style restored, and successful PNG/PDF downloads without console errors. The downloaded PNG is 2520 × 3564 px; Poppler reports a single A4 page (595.276 × 841.89 pt) and its rendered page was visually inspected. A 390 px mobile viewport showed no horizontal overflow. Other browser engines and physical printing have not been tested.
 
 Later on 13 December 2026 the font library, poster translation and project library were checked in Chromium with synthetic data, both over HTTP and opened as a local file: all forty-two template/language combinations, every font in German, Simplified, Traditional and Cantonese text, PNG and PDF export, German/Chinese on-device translation, and save, reload, reopen, update, rename and delete. No remote requests or console errors occurred and a 390 px viewport had no horizontal overflow. Firefox, Safari and Edge were not tested.
+
+Both bilingual modes were checked in Chromium on the same day in all fourteen templates: rendered posters with default and very long texts, PNG and PDF compared with the preview, on-device translation after edits, separate second-language styles, mode switching, save/reload/reopen, a 390 px viewport and opening as a local file. The roster version of the golden landscape was added afterwards and passed the same checks.
 
 For the six added templates, all six PNG exports were visually inspected with synthetic player names. Separate browser checks confirmed global and per-field fonts and sizes survive save/reload/reopen, the photo-free editor exposes zero photo inputs, brush text appears in PNG and a rendered A4 PDF, and German, Traditional Chinese and a 390 px viewport remain usable. All decorative symbols are local vector motifs rather than official flag artwork or photos.
 
@@ -102,6 +125,8 @@ Exported backup files contain personal data, including the embedded photos. Keep
 The watercolor friendship template was checked with sixteen synthetic names and ranks in Chromium, including German text and save/reload/reopen. Its exported PDF was rendered and visually inspected as a single A4 page. Legacy cityboard project migration and template-specific calligraphy font loading are covered by automated checks.
 
 「**金色山海 · 无名单**」模板保留浅蓝金色风景、德国山间城堡、香港海港和前景棋盘，只显示可编辑的顶部短句、标题、副标题、日期与底部文字；不渲染队名、选手姓名、段级位或照片。该模板下隐藏队员面板与队名输入，原数据仍保留在项目中，切回其他模板可继续使用。
+
+「**金色山海 · 有名单**」使用同一幅风景：天空加高以容纳两队各八人的名单（位置名称、姓名、段级位），城堡、维港、棋盘与棋子整体下移并完整保留。两个版本可随时互换，文字与队员资料不变。
 
 The roster-free panorama was checked with synthetic participant data present: its PNG/PDF contain no names or ranks, its player and team-name controls are hidden, and switching back restores the original names. Both exports succeeded without browser errors; the rendered PDF was visually inspected.
 

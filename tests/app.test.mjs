@@ -34,21 +34,22 @@ function app() {
     complete = true; naturalWidth = 100; naturalHeight = 100;
     async decode() { if (this.src.includes('broken')) throw Error('Bad image'); }
   }
-  const sandbox = vm.createContext({ POSTER_ARTWORK:{arena:'data:image/png;base64,arena',journey:'data:image/png;base64,journey',friendship:'data:image/png;base64,friendship'}, document, Image, Blob, TextEncoder, URL,
+  const sandbox = vm.createContext({ POSTER_ARTWORK:{arena:'data:image/png;base64,arena',journey:'data:image/png;base64,journey',friendship:'data:image/png;base64,friendship',panorama:'data:image/png;base64,panorama'}, document, Image, Blob, TextEncoder, URL,
     requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout() {} });
   vm.runInContext(source, sandbox);
   return { run: code => vm.runInContext(code, sandbox), nodes, text };
 }
 
-test('all thirteen designs render sixteen players in all three languages', () => {
+test('all fourteen designs render expected content in all three languages', () => {
   const a = app();
   a.run("state.players.forEach((p,i)=>{p.name='Test Player '+i;p.rank=i%2?'1d':'8k'});state.fields.title='Test title';state.extras=[{text:'Extra text',x:50,y:55,size:16,color:'#123456',align:'center'}]");
-  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'journey', 'friendship']) {
+  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'journey', 'friendship', 'panorama']) {
     a.text.length = 0;
     a.run(`state.lang='${lang}';state.theme='${theme}';build();draw(document.createElement('canvas'),3)`);
     const rendered = a.text.map(row => row[0]);
-    for (let i = 0; i < 16; i++) assert.ok(rendered.includes(`Test Player ${i}`));
-    for (const value of ['8k', '1d', 'Extra text']) assert.ok(rendered.includes(value));
+    for (let i = 0; i < 16; i++) assert.equal(rendered.includes(`Test Player ${i}`), theme !== 'panorama');
+    for (const value of ['8k', '1d']) assert.equal(rendered.includes(value), theme !== 'panorama');
+    assert.ok(rendered.includes('Extra text'));
     if(theme !== 'scroll' || lang === 'de') assert.ok(rendered.includes('Test title'));
   }
 });
@@ -136,7 +137,7 @@ test('page policy blocks remote connections, remote images and forms', () => {
 test('new templates never draw or decode participant photos', async () => {
   const a = app();
   a.run("state.players[0].photo='data:image/png;base64,broken';photo=()=>{throw Error('Photo rendered')};imageFor=()=>{throw Error('Photo requested')}");
-  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','journey','friendship']) {
+  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','journey','friendship','panorama']) {
     a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
     await a.run('exportCanvas()');
     a.run('buildPlayers()');
@@ -189,11 +190,11 @@ test('artwork decode failure prevents export and restores the export control', a
   assert.equal(a.nodes.get('#status').textContent, '导出失败，请重试。');
 });
 
-test('bundled artwork contains only three fixed embedded PNGs', () => {
+test('bundled artwork contains only four fixed embedded PNGs', () => {
   const bundle = readFileSync(new URL('../assets/artwork.js', import.meta.url), 'utf8');
   const sandbox = vm.createContext({});
   vm.runInContext(bundle, sandbox);
-  assert.equal(vm.runInContext('Object.keys(POSTER_ARTWORK).join()' , sandbox), 'arena,journey,friendship');
+  assert.equal(vm.runInContext('Object.keys(POSTER_ARTWORK).join()' , sandbox), 'arena,journey,friendship,panorama');
   assert.equal(vm.runInContext('Object.values(POSTER_ARTWORK).every(src=>src.startsWith("data:image/png;base64,"))', sandbox), true);
 });
 

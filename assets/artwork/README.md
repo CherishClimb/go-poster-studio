@@ -1,5 +1,9 @@
 # Generated poster backgrounds
 
+## Friendship poster cleanup prompt
+
+Use case: precise-object-edit. Make a clean editable-template BACKGROUND from the attached completed friendship Go poster. Preserve its beautiful watercolor / ink-and-wash illustration, parchment texture, pale blue sky, gold and navy ink waves, red hibiscus flowers top right and tree leaves top left; Stuttgart Neues Schloss and TV tower left, Hong Kong skyline and ferry right; central wooden Go board and wooden bowls; TWO lower rounded gold-outline roster panels, navy brush banner above left panel and crimson brush banner above right panel; bottom ink mountains, pine trees and two decorative stones. Preserve the entire layout and positions as closely as possible in portrait A4 proportions. REMOVE ALL text and lettering everywhere: main Chinese calligraphy, German/English headings, small Chinese subtitles, date, all team names, name/rank labels, numbers and all text in the red seal. Remove the red seal itself. Remove all roster avatar silhouettes and row numbers so the two roster panels are clean blank parchment inside; remove baked-in row separator lines as these will be drawn by code. Remove the central VS lettering and its circle, leaving clean parchment between the panels. Keep the circular German tricolour emblem on the left navy banner and the circular white bauhinia on red emblem on the right banner, but leave the rest of the banners empty for editable team names. Remove the entire bottom metadata line including its calendar/monitor/group/handshake icons, separators and labels; leave clean pale parchment in that area. Keep all illustrated buildings, flowers, Go equipment, scenery, brushwork, colours and composition intact. The upper title area must remain pale and quiet, ready for live editable calligraphy. No people, real participants, baked-in text, letters, logos, watermark, UI or border. Deliver the cleaned background artwork only.
+
 ## Six-stone dark board revision
 
 The final selected dark background is `dark-go-six-stones-v3.png`: four background stones retained, two foreground stones arranged as white 3–3 against black 4–4. Built-in tool edits refined stone count and corner placement. The final edit prompt was:
@@ -16,16 +20,15 @@ Precise correction of this six-stone Go-board photo. KEEP exactly six stones, th
 
 Created with the built-in image generation tool on 13 December 2026. These are fixed synthetic scenery, with fictional illustrated teenagers, and contain no participant photos, names or project data. Reference posters were used for visual direction; their text, identities and sponsor marks were not incorporated.
 
-## City-and-board variant edit prompt
+## Bundled assets
 
-Use case: precise-object-edit. Edit the attached illustrated poster BACKGROUND. Remove both human players completely: the girl, boy, their heads, bodies, hands, clothes, shoes and personal belongings. No people or human figures anywhere. Replace their space naturally with lush sunlit grass, small white daisies and the continued harbour garden. Keep the same beautiful original hand-drawn ligne-claire travel-poster style, blue sky and cloud composition, Stuttgart Neues Schloss palace and TV tower on the left, Hong Kong skyline and Victoria Harbour ferry on the right, and the same portrait proportions. The foreground hero must now be ONLY a handsome warm wooden GO BOARD on the grass, with realistic perspective grid and black and white Go stones on intersections, two wooden Go bowls beside it and a few large black and white stones nestled in the grass. Enlarge the foreground board modestly to occupy the bottom centre where the players were, leave buildings fully visible and retain sky negative space for later editable text. Preserve the architecture, sky, colours, illustration technique and youthful sunny atmosphere. Do not insert any new human characters, silhouettes, hands, chess pieces, text, letters, labels, logos or watermark. Artwork only; all poster typography will be added separately by the application.
+Created with the built-in image generation tool on 13 December 2026. All scenery is generated; no participant data is included. Only the youth illustration contains fictional people.
 
-- `dark-go-six-stones-v3.png`: original warm oblique Go-board photography style background for `arena`.
-- `hongkong-stuttgart-youth.png`: original travel-poster illustration for `journey`; Stuttgart Neues Schloss and TV tower meet Hong Kong Victoria Harbour. Architecture is an imaginative composite, not a geographic view.
+- `dark-go-six-stones-v3.png`: six-stone oblique wooden board background for `arena`.
+- `hongkong-stuttgart-youth.png`: fictional teenage players and a city panorama for `journey`.
+- `ink-friendship.png`: watercolor and parchment friendship poster with blank title and roster areas for `friendship`, cleaned from the user-supplied design.
 
-`node scripts/pack-artwork.mjs` regenerates `assets/artwork.js` from exactly these three files. The app loads this fixed bundle before its inline renderer. Embedded image data permits direct-file offline PNG/PDF export while the image policy continues to block remote sources. Deployment includes the bundle, not these source PNGs or any participant files. Text and rosters are separate editable canvas elements. Artwork is fixed raster scenery, not an editable Go position or architectural survey.
-
-- `hongkong-stuttgart-board.png`: separate city-and-board variant, with the illustrated human players removed and the Go board enlarged.
+Run `node scripts/pack-artwork.mjs` to repack exactly these three images as embedded data URLs in `assets/artwork.js`. Deployment includes the bundle, not source images or participant files. The removed `cityboard` theme is migrated to `friendship` when reopening an old project.
 
 ## Dark board prompt
 

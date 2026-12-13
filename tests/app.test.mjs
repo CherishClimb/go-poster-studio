@@ -34,7 +34,7 @@ function app() {
     complete = true; naturalWidth = 100; naturalHeight = 100;
     async decode() { if (this.src.includes('broken')) throw Error('Bad image'); }
   }
-  const sandbox = vm.createContext({ POSTER_ARTWORK:{arena:'data:image/png;base64,arena',journey:'data:image/png;base64,journey',cityboard:'data:image/png;base64,cityboard'}, document, Image, Blob, TextEncoder, URL,
+  const sandbox = vm.createContext({ POSTER_ARTWORK:{arena:'data:image/png;base64,arena',journey:'data:image/png;base64,journey',friendship:'data:image/png;base64,friendship'}, document, Image, Blob, TextEncoder, URL,
     requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout() {} });
   vm.runInContext(source, sandbox);
   return { run: code => vm.runInContext(code, sandbox), nodes, text };
@@ -43,7 +43,7 @@ function app() {
 test('all thirteen designs render sixteen players in all three languages', () => {
   const a = app();
   a.run("state.players.forEach((p,i)=>{p.name='Test Player '+i;p.rank=i%2?'1d':'8k'});state.fields.title='Test title';state.extras=[{text:'Extra text',x:50,y:55,size:16,color:'#123456',align:'center'}]");
-  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'journey', 'cityboard']) {
+  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'journey', 'friendship']) {
     a.text.length = 0;
     a.run(`state.lang='${lang}';state.theme='${theme}';build();draw(document.createElement('canvas'),3)`);
     const rendered = a.text.map(row => row[0]);
@@ -136,7 +136,7 @@ test('page policy blocks remote connections, remote images and forms', () => {
 test('new templates never draw or decode participant photos', async () => {
   const a = app();
   a.run("state.players[0].photo='data:image/png;base64,broken';photo=()=>{throw Error('Photo rendered')};imageFor=()=>{throw Error('Photo requested')}");
-  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','journey','cityboard']) {
+  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','journey','friendship']) {
     a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
     await a.run('exportCanvas()');
     a.run('buildPlayers()');
@@ -193,6 +193,25 @@ test('bundled artwork contains only three fixed embedded PNGs', () => {
   const bundle = readFileSync(new URL('../assets/artwork.js', import.meta.url), 'utf8');
   const sandbox = vm.createContext({});
   vm.runInContext(bundle, sandbox);
-  assert.equal(vm.runInContext('Object.keys(POSTER_ARTWORK).join()' , sandbox), 'arena,journey,cityboard');
+  assert.equal(vm.runInContext('Object.keys(POSTER_ARTWORK).join()' , sandbox), 'arena,journey,friendship');
   assert.equal(vm.runInContext('Object.values(POSTER_ARTWORK).every(src=>src.startsWith("data:image/png;base64,"))', sandbox), true);
+});
+
+test('removed cityboard projects migrate to friendship with participant fields intact', () => {
+  const a = app();
+  a.run("state.players[0].name='Synthetic Player';state.fields.title='Saved event';state.theme='cityboard'");
+  const reopened = JSON.parse(a.run('JSON.stringify(parseProject({version:1,...state}))'));
+  assert.equal(reopened.theme, 'friendship');
+  assert.equal(reopened.players[0].name, 'Synthetic Player');
+  assert.equal(reopened.fields.title, 'Saved event');
+  assert.equal(a.run("themes.includes('cityboard')"), false);
+});
+
+test('friendship calligraphy follows explicit font choices and loads before export', async () => {
+  const a = app();
+  a.run("state.theme='friendship'");
+  assert.equal(a.run("typeFace('title')"), 'brush');
+  await assert.rejects(a.run('document.fonts.load=async()=>[];exportCanvas()'));
+  a.run("state.typography.font='sans'");
+  assert.equal(a.run("resolvedFace(typeFace('title'))"), 'sans');
 });

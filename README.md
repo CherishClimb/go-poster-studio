@@ -6,11 +6,13 @@ A standalone, local-first poster editor for international Go friendship events. 
 
 ## 使用 / Nutzung
 
-Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Choose one of four photo templates or six photo-free templates, select a language, and edit the seven preset text fields, fill in two teams of eight players, and optionally add custom text with adjustable position, size, color and alignment. Upload a photo or illustration by clicking its placeholder. The PDF and PNG buttons download an A4 portrait poster (2520 × 3564 px). PDF is image-based, not editable text. Save a project as JSON to reopen and continue editing later; it contains the photos and text. Keep it private.
+Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Choose one of four photo templates or seven photo-free templates, select a language, and edit the seven preset text fields, fill in two teams of eight players, and optionally add custom text with adjustable position, size, color and alignment. Upload a photo or illustration by clicking its placeholder. The PDF and PNG buttons download an A4 portrait poster (2520 × 3564 px). PDF is image-based, not editable text. Save a project as JSON to reopen and continue editing later; it contains the photos and text. Keep it private.
 
 新增六个无照片模板：**书卷擂台、朱砂双城、维港棋风、黑金擂主、柏林连线、青春擂台**。默认赛事标题为「香港德国青少年网络围棋擂台赛」。德国黑红金、勃兰登堡门、香港紫荆花形与维港天际线均使用本地 Canvas 矢量绘制，不含照片或照片占位框。切换模板不会删除已选照片；切回原模板仍可使用。
 
 六款模板均包含清晰的围棋棋盘及黑白落子：中文书卷版使用十三路棋盘，其余版式使用九路棋盘。棋盘与棋子由 Canvas 本地绘制，与标题、队员名单分区排版，并随 PNG/PDF 一起导出。
+
+另增「**暗夜棋局**」无照片模板，参考深色赛事海报的构图：斜向十九路棋盘、黑白棋子、白色衬线标题、两列名单、点阵城市轮廓和橙色笔触。保留德国与香港元素，未复制参考图中的照片、参赛者资料或赞助商标志。
 
 在「字体与字号」选择整张海报的字体，也可为各标题、队名、姓名、段级位和自定义文字单独设置。支持黑体、宋体、系统楷体及内置的**马善政毛笔楷书**。字号留空时随模板，过大的文字会缩小至版面允许的尺寸。字体与字号会随项目 JSON 保存；旧版本项目自动使用原有模板排版。书卷模板在中文下采用从右至左的双列竖排，德文下使用横排以保持可读性。
 
@@ -37,7 +39,7 @@ After the workflow succeeds, use the public URL shown in its `github-pages` depl
 
 Application logic remains in one HTML file, with one local font stylesheet and no JavaScript dependencies. Download the entire repository folder, including `assets`, for offline use. Node 24 is needed only for development checks and the deployment script; users can open the HTML directly. For a local preview, run `python -m http.server 8766 --bind 127.0.0.1` and visit `http://127.0.0.1:8766`. This is a development file server, not an application backend.
 
-Run checks with `node --test`. These cover all ten designs in all three languages, sixteen players and ranks, custom text, preservation of edited text across language changes, project round trips and validation, corrupt-photo handling, failed PNG encoding, PDF byte offsets privacy restrictions, photo-free rendering, typography persistence, legacy projects and font-loading failures. Canvas doubles do not verify actual browser rendering; also follow the browser checklist below.
+Run checks with `node --test`. These cover all eleven designs in all three languages, sixteen players and ranks, custom text, preservation of edited text across language changes, project round trips and validation, corrupt-photo handling, failed PNG encoding, PDF byte offsets privacy restrictions, photo-free rendering, typography persistence, legacy projects and font-loading failures. Canvas doubles do not verify actual browser rendering; also follow the browser checklist below.
 
 ## Adding a poster template
 
@@ -50,7 +52,7 @@ Run checks with `node --test`. These cover all ten designs in all three language
 
 ## Browser verification checklist
 
-- Switch through all ten styles in German, Simplified Chinese and Traditional Chinese. Check glyphs and long German headings.
+- Switch through all eleven styles in German, Simplified Chinese and Traditional Chinese. Check glyphs and long German headings.
 - Enter names and `8k` / `1d` ranks for both teams. Upload and remove a synthetic image; ensure it appears in the preview.
 - Edit each preset field; add text and change its position, size, color and alignment, then remove it.
 - Save a project, reload, reopen it and confirm every field, image and extra text returns. Invalid JSON or corrupt embedded images must leave the current project intact.
@@ -58,7 +60,7 @@ Run checks with `node --test`. These cover all ten designs in all three language
 - Check a narrow mobile viewport for horizontal overflow and usable controls.
 - In browser developer tools, confirm that edits, local image selection, project reopening and exports make no remote requests. Loading a hosted page itself contacts the hosting provider.
 
-Verification on 13 December 2026: the original ten Node checks passed before deployment. The expanded suite now has fifteen checks covering all thirty template/language combinations. Chromium browser checks confirmed language and style switching, sixteen editable names/ranks, custom text controls, local synthetic-photo selection, project saving and reopening with the photo and style restored, and successful PNG/PDF downloads without console errors. The downloaded PNG is 2520 × 3564 px; Poppler reports a single A4 page (595.276 × 841.89 pt) and its rendered page was visually inspected. A 390 px mobile viewport showed no horizontal overflow. Other browser engines and physical printing have not been tested.
+Verification on 13 December 2026: the original ten Node checks passed before deployment. The expanded suite now has fifteen checks covering all thirty-three template/language combinations. Chromium browser checks confirmed language and style switching, sixteen editable names/ranks, custom text controls, local synthetic-photo selection, project saving and reopening with the photo and style restored, and successful PNG/PDF downloads without console errors. The downloaded PNG is 2520 × 3564 px; Poppler reports a single A4 page (595.276 × 841.89 pt) and its rendered page was visually inspected. A 390 px mobile viewport showed no horizontal overflow. Other browser engines and physical printing have not been tested.
 
 For the six added templates, all six PNG exports were visually inspected with synthetic player names. Separate browser checks confirmed global and per-field fonts and sizes survive save/reload/reopen, the photo-free editor exposes zero photo inputs, brush text appears in PNG and a rendered A4 PDF, and German, Traditional Chinese and a 390 px viewport remain usable. All decorative symbols are local vector motifs rather than official flag artwork or photos.
 

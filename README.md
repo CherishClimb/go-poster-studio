@@ -2,6 +2,8 @@
 
 A standalone, local-first poster editor for international Go friendship events. No server, npm installation, API keys, or external libraries are required.
 
+[Open Go Poster Studio](https://cherishclimb.github.io/go-poster-studio/) · [Source repository](https://github.com/CherishClimb/go-poster-studio)
+
 ## 使用 / Nutzung
 
 Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Select a language and design, edit the seven preset text fields, fill in two teams of eight players, and optionally add custom text with adjustable position, size, color and alignment. Upload a photo or illustration by clicking its placeholder. The PDF and PNG buttons download an A4 portrait poster (2520 × 3564 px). PDF is image-based, not editable text. Save a project as JSON to reopen and continue editing later; it contains the photos and text. Keep it private.

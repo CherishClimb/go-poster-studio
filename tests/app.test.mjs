@@ -11,7 +11,7 @@ function app() {
   const text = [];
   const context = new Proxy({
     measureText: s => ({ width: String(s).length * 9 }),
-    fillText: (...args) => text.push(args),
+    fillText: (...args) => text.push([...args, context.fillStyle]),
     createRadialGradient: () => ({ addColorStop() {} }),
     createLinearGradient: () => ({ addColorStop() {} }),
   }, { get: (o, k) => k in o ? o[k] : () => {} });
@@ -34,16 +34,16 @@ function app() {
     complete = true; naturalWidth = 100; naturalHeight = 100;
     async decode() { if (this.src.includes('broken')) throw Error('Bad image'); }
   }
-  const sandbox = vm.createContext({ POSTER_ARTWORK:{arena:'data:image/png;base64,arena',journey:'data:image/png;base64,journey',friendship:'data:image/png;base64,friendship',panorama:'data:image/png;base64,panorama'}, document, Image, Blob, TextEncoder, URL,
+  const sandbox = vm.createContext({ POSTER_ARTWORK:{arena:'data:image/png;base64,arena',friendship:'data:image/png;base64,friendship',panorama:'data:image/png;base64,panorama'}, document, Image, Blob, TextEncoder, URL,
     requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout() {} });
   vm.runInContext(source, sandbox);
   return { run: code => vm.runInContext(code, sandbox), nodes, text };
 }
 
-test('all fourteen designs render expected content in all three languages', () => {
+test('all thirteen designs render expected content in all three languages', () => {
   const a = app();
   a.run("state.players.forEach((p,i)=>{p.name='Test Player '+i;p.rank=i%2?'1d':'8k'});state.fields.title='Test title';state.extras=[{text:'Extra text',x:50,y:55,size:16,color:'#123456',align:'center'}]");
-  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'journey', 'friendship', 'panorama']) {
+  for (const lang of ['zh', 'tw', 'de']) for (const theme of ['ink', 'play', 'modern', 'classic', 'scroll', 'seal', 'bamboo', 'gold', 'blueprint', 'festival', 'arena', 'friendship', 'panorama']) {
     a.text.length = 0;
     a.run(`state.lang='${lang}';state.theme='${theme}';build();draw(document.createElement('canvas'),3)`);
     const rendered = a.text.map(row => row[0]);
@@ -137,7 +137,7 @@ test('page policy blocks remote connections, remote images and forms', () => {
 test('new templates never draw or decode participant photos', async () => {
   const a = app();
   a.run("state.players[0].photo='data:image/png;base64,broken';photo=()=>{throw Error('Photo rendered')};imageFor=()=>{throw Error('Photo requested')}");
-  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','journey','friendship','panorama']) {
+  for (const theme of ['scroll','seal','bamboo','gold','blueprint','festival','arena','friendship','panorama']) {
     a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
     await a.run('exportCanvas()');
     a.run('buildPlayers()');
@@ -190,22 +190,24 @@ test('artwork decode failure prevents export and restores the export control', a
   assert.equal(a.nodes.get('#status').textContent, '导出失败，请重试。');
 });
 
-test('bundled artwork contains only four fixed embedded PNGs', () => {
+test('bundled artwork contains only three fixed embedded PNGs', () => {
   const bundle = readFileSync(new URL('../assets/artwork.js', import.meta.url), 'utf8');
   const sandbox = vm.createContext({});
   vm.runInContext(bundle, sandbox);
-  assert.equal(vm.runInContext('Object.keys(POSTER_ARTWORK).join()' , sandbox), 'arena,journey,friendship,panorama');
+  assert.equal(vm.runInContext('Object.keys(POSTER_ARTWORK).join()' , sandbox), 'arena,friendship,panorama');
   assert.equal(vm.runInContext('Object.values(POSTER_ARTWORK).every(src=>src.startsWith("data:image/png;base64,"))', sandbox), true);
 });
 
-test('removed cityboard projects migrate to friendship with participant fields intact', () => {
+test('removed templates migrate to friendship with participant fields intact', () => {
   const a = app();
-  a.run("state.players[0].name='Synthetic Player';state.fields.title='Saved event';state.theme='cityboard'");
-  const reopened = JSON.parse(a.run('JSON.stringify(parseProject({version:1,...state}))'));
-  assert.equal(reopened.theme, 'friendship');
-  assert.equal(reopened.players[0].name, 'Synthetic Player');
-  assert.equal(reopened.fields.title, 'Saved event');
-  assert.equal(a.run("themes.includes('cityboard')"), false);
+  for (const removed of ['cityboard', 'journey']) {
+    a.run(`state.players[0].name='Synthetic Player';state.fields.title='Saved event';state.theme='${removed}'`);
+    const reopened = JSON.parse(a.run('JSON.stringify(parseProject({version:1,...state}))'));
+    assert.equal(reopened.theme, 'friendship');
+    assert.equal(reopened.players[0].name, 'Synthetic Player');
+    assert.equal(reopened.fields.title, 'Saved event');
+    assert.equal(a.run(`themes.includes('${removed}')`), false);
+  }
 });
 
 test('friendship calligraphy follows explicit font choices and loads before export', async () => {
@@ -215,4 +217,34 @@ test('friendship calligraphy follows explicit font choices and loads before expo
   await assert.rejects(a.run('document.fonts.load=async()=>[];exportCanvas()'));
   a.run("state.typography.font='sans'");
   assert.equal(a.run("resolvedFace(typeFace('title'))"), 'sans');
+});
+
+test('global colors and per-field overrides reach text in every layout', () => {
+  const a = app();
+  a.run("keys.forEach(k=>state.fields[k]=k==='title'?'題':k);state.players.forEach(p=>{p.name='Player';p.rank='8k'});state.typography.color='#123456';state.typography.colors.title='#aabbcc';state.typography.colors.name='#654321';state.typography.colors.rank='#abcdef'");
+  for (const theme of a.run('themes.join()').split(',')) {
+    a.text.length = 0;
+    a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
+    for (const key of ['eyebrow', 'subtitle', 'date', 'footer']) {
+      assert.equal(a.text.find(row=>row[0]===key)?.at(-1), '#123456', `${theme} ${key}`);
+    }
+    assert.equal(a.text.find(row=>row[0]==='題')?.at(-1), '#aabbcc', theme);
+    if (theme !== 'panorama') {
+      assert.equal(a.text.find(row=>row[0]==='Player')?.at(-1), '#654321', theme);
+      assert.equal(a.text.find(row=>row[0]==='8k')?.at(-1), '#abcdef', theme);
+      for (const key of ['team1', 'team2']) assert.equal(a.text.find(row=>row[0]===key)?.at(-1), '#123456');
+    }
+  }
+});
+
+test('project colors round trip, legacy defaults remain unset and invalid colors are rejected', () => {
+  const a = app();
+  a.run("state.typography.color='#123456';state.typography.colors.title='#aabbcc';state.typography.colors.team1='#abcdef'");
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(parseProject({version:1,...state}))')), JSON.parse(a.run('JSON.stringify(state)')));
+  const parsed = JSON.parse(a.run("JSON.stringify(parseTypography({color:'red',colors:{title:'url(https://example.com)',name:'#123456',rank:'#fff'}}))"));
+  assert.equal(parsed.color,null);
+  assert.equal(parsed.colors.title,null);
+  assert.equal(parsed.colors.rank,null);
+  assert.equal(parsed.colors.name,'#123456');
+  assert.equal(a.run('parseTypography({font:"sans"}).colors.title'),null);
 });

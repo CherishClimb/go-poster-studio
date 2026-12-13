@@ -1,7 +1,7 @@
 // Repack only the reviewed, generated backgrounds. Never read arbitrary images.
 import { readFile, writeFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
-const files = { arena: 'dark-go-six-stones-v3.png', journey: 'hongkong-stuttgart-youth.png', friendship: 'ink-friendship.png', panorama: 'golden-panorama.png' };
+const files = { arena: 'dark-go-six-stones-v3.png', friendship: 'ink-friendship.png', panorama: 'golden-panorama.png' };
 const artwork = {};
 for (const [theme, file] of Object.entries(files)) {
   const bytes = await readFile(new URL(`assets/artwork/${file}`, root));

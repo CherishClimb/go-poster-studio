@@ -100,17 +100,10 @@ function fieldText(g,key,x,y,size,color,weight=600,align='center',max=710,lines=
 function stone(g,x,y,r,white,p){g.save();g.shadowColor='#12251c45';g.shadowBlur=5;g.shadowOffsetY=3;let grad=g.createRadialGradient(x-r*.35,y-r*.4,r*.05,x,y,r);grad.addColorStop(0,white?'#fff':'#65716f');grad.addColorStop(1,white?'#d9ddd9':'#171d20');circle(g,x,y,r,grad);g.restore();if(white){g.strokeStyle=p.line;g.lineWidth=.8;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.stroke()}}
 function board(g,x,y,step,n,p,alpha=.22){g.save();g.globalAlpha=alpha;for(let i=0;i<n;i++){line(g,x+i*step,y,x+i*step,y+(n-1)*step,p.muted);line(g,x,y+i*step,x+(n-1)*step,y+i*step,p.muted)}g.restore()}
 function background(g,p){g.fillStyle=p.bg;g.fillRect(0,0,W,H);switch(state.theme){case'ink':{g.save();g.globalAlpha=.16;[[0,164,1],[-110,185,.7],[640,110,.8],[590,1130,1.1]].forEach(([x,y,s],i)=>{g.fillStyle=i%2?'#91a595':'#648b78';g.beginPath();g.moveTo(x-180*s,y+90*s);g.bezierCurveTo(x-100*s,y-30*s,x-10*s,y-155*s,x+95*s,y-35*s);g.bezierCurveTo(x+140*s,y-75*s,x+190*s,y-5*s,x+290*s,y+90*s);g.closePath();g.fill()});g.restore();board(g,650,24,20,7,p,.22);stone(g,690,64,12,false,p);stone(g,730,84,12,true,p);g.strokeStyle='#c2c9b9';g.strokeRect(17,17,W-34,H-34);break}case'play':{g.save();g.globalAlpha=.65;circle(g,35,45,91,'#f3c878');circle(g,800,55,80,'#9ed0c1');circle(g,818,1130,100,'#f0b495');circle(g,17,1150,80,'#c7dfbb');g.restore();board(g,690,30,18,6,p,.25);stone(g,708,48,13,true,p);stone(g,744,66,13,false,p);for(let i=0;i<9;i++)circle(g,28+i*98,1105+(i%2)*12,3,i%2?p.a:p.b);break}case'modern':{g.fillStyle='#173d55';g.beginPath();g.moveTo(0,0);g.lineTo(840,0);g.lineTo(840,115);g.lineTo(0,220);g.closePath();g.fill();g.fillStyle='#1d5b68';g.beginPath();g.moveTo(610,0);g.lineTo(840,0);g.lineTo(840,170);g.closePath();g.fill();board(g,660,20,22,7,p,.28);stone(g,704,64,13,false,p);stone(g,748,86,13,true,p);g.fillStyle=p.a;g.fillRect(0,0,9,H);g.fillStyle=p.b;g.fillRect(W-9,0,9,H);break}case'classic':{g.strokeStyle=p.line;g.strokeRect(22,22,W-44,H-44);g.fillStyle=p.a;g.fillRect(22,22,398,7);g.fillStyle=p.b;g.fillRect(420,22,398,7);board(g,688,42,18,5,p,.3);stone(g,706,60,10,false,p);stone(g,742,78,10,true,p);break}}}
-function photo(g,data,x,y,w,h,p,i){let r=state.theme==='classic'?4:12;fillRound(g,x,y,w,h,r,p.photo);let im=imageFor(data.photo);if(im&&im.complete&&im.naturalWidth){g.save();rounded(g,x,y,w,h,r);g.clip();let scale=Math.max(w/im.naturalWidth,h/im.naturalHeight),iw=im.naturalWidth*scale,ih=im.naturalHeight*scale;g.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih);g.restore()}else{board(g,x+w/2-30,y+h/2-30,15,5,p,.25);stone(g,x+w/2,y+h/2,23,i>=8,p);positionLabel(g,i,x+w/2,y+h-(state.second?15:12),p.muted,'center',w-12,600)}}
+function photo(g,data,x,y,w,h,p,i){let r=state.theme==='classic'?4:12;fillRound(g,x,y,w,h,r,p.photo);let im=imageFor(data.photo);if(im&&im.complete&&im.naturalWidth){g.save();rounded(g,x,y,w,h,r);g.clip();let scale=Math.max(w/im.naturalWidth,h/im.naturalHeight),iw=im.naturalWidth*scale,ih=im.naturalHeight*scale;g.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih);g.restore()}else{board(g,x+w/2-30,y+h/2-30,15,5,p,.25);stone(g,x+w/2,y+h/2,23,i>=8,p);txt(g,positionName(i),x+w/2,y+h-13,Math.min(22,typeSize('name',18)),p.muted,typeWeight('name')||650,'center',w-12,false,typeFace('name'))}}
 function team(g,team,y,p){let accent=team===0?p.a:p.b;let title=state.fields['team'+(team+1)];line(g,48,y+21,792,y+21,p.line,1.5);let labelW=Math.min(680,Math.max(230, title.length*20+68));if(state.second){fillRound(g,420-labelW/2,y-3,labelW,48,24,accent);bilingualField(g,'team'+(team+1),420,y+21,20,state.theme==='modern'?p.bg:'#fff',700,'center',labelW-36,44)}else{fillRound(g,420-labelW/2,y,labelW,42,21,state.theme==='modern'?accent:accent);fieldText(g,'team'+(team+1),420,y+21,23,state.theme==='modern'?p.bg:'#fff',700,'center',labelW-24);}let cw=174,ch=170,gap=15;for(let n=0;n<8;n++){let i=team*8+n,d=state.players[i],x=49+(n%4)*(cw+gap),yy=y+54+Math.floor(n/4)*179;fillRound(g,x,yy,cw,ch,state.theme==='classic'?5:15,p.card);g.strokeStyle=p.line;g.lineWidth=.9;rounded(g,x,yy,cw,ch,state.theme==='classic'?5:15);g.stroke();photo(g,d,x+8,yy+8,cw-16,116,p,i);txt(g,d.name||'—',x+cw/2,yy+137,Math.min(24,typeSize('name',18)),typeColor('name',p.text),typeWeight('name')||650,'center',cw-16,false,typeFace('name'));txt(g,d.rank||' ',x+cw/2,yy+156,Math.min(18,typeSize('rank',14)),typeColor('rank',accent),typeWeight('rank')||700,'center',cw-16,false,typeFace('rank'))}}
-// Position label in the poster language; bilingual posters stack both, centred on y.
+// Position labels use the main language only, in the same font and size as the names.
 const positionName=(index,lang=state.lang)=>I[lang].positions[index%8];
-const positionWidth=()=>state.lang==='de'||state.second?58:37;
-function positionLabel(g,index,x,y,color,align='left',max=positionWidth(),weight=500){
-  const size=lang=>lang==='de'?10:12;
-  if(!state.second){txt(g,positionName(index),x,y,size(state.lang),color,weight,align,max,false,'sans');return}
-  txt(g,positionName(index),x,y-6,size(state.lang)-.5,color,weight,align,max,false,'sans');
-  txt(g,positionName(index,state.second),x,y+6.5,size(state.second)-1,color,400,align,max,false,'sans');
-}
 // Text-only templates share the original project fields and sixteen-player roster.
 Object.assign(P,{
   friendship:{bg:'#fff3df',text:'#082a43',muted:'#65563d',a:'#173e58',b:'#a32b2e',line:'#c7b18b',card:'#fff6e8',head:'#082a43',typeface:'serif',fieldFonts:{title:'brush',team1:'brush',team2:'brush'}},
@@ -125,44 +118,58 @@ Object.assign(P,{
   blueprint:{bg:'#f4f7fc',text:'#203c5a',muted:'#627c94',a:'#1c4f89',b:'#317a8a',line:'#cedcea',card:'#ffffff',head:'#1c4f89',typeface:'sans'},
   festival:{bg:'#fff1df',text:'#343e3b',muted:'#726a5c',a:'#be4535',b:'#276b62',line:'#e3c9b0',card:'#fff9f0',head:'#be4535',typeface:'sans'}
 });
-function rosterRow(g,index,x,y,w,height,p,accent){
-  const data=state.players[index];
-  const indent=positionWidth()+8;positionLabel(g,index,x,y,p.muted);
-  txt(g,data.name||'—',x+indent,y,Math.min(height*.52,typeSize('name',26)),typeColor('name',p.text),typeWeight('name')||600,'left',w-86-indent,false,typeFace('name'));
-  txt(g,data.rank||' ',x+w,y,Math.min(height*.36,typeSize('rank',18)),typeColor('rank',accent),typeWeight('rank')||600,'right',72,false,typeFace('rank'));
-  line(g,x,y+height*.48,x+w,y+height*.48,p.line,.8);
+// One roster for every template: label, name and rank side by side with about one character
+// between them. Both lists share a width and size that fit their longest entries.
+function rosterLayout(g,{size=20,cap=25,weight=600,rankSize=18,max=350}={}){
+  const name={weight:typeWeight('name')||weight,face:typeFace('name')},rank={weight:typeWeight('rank')||600,face:typeFace('rank')};
+  const widest=(texts,size,style)=>{font(g,size,style.weight,false,style.face);return Math.max(...texts.map(text=>g.measureText(text).width))};
+  const measure=size=>{
+    const rankPx=Math.min(size,typeSize('rank',rankSize)),indent=widest(I[state.lang].positions,size,name)+size*.7;
+    // A single very long name shrinks on its own instead of shrinking the whole list.
+    const longest=clamp(widest(state.players.map(d=>d.name||'—'),size,name),size*3,size*10,size*3);
+    const ranks=state.players.map(d=>d.rank).filter(Boolean),rankWidth=ranks.length?Math.min(rankPx*4,widest(ranks,rankPx,rank)+1):rankPx*1.8;
+    return {size,rankSize:rankPx,indent,rankWidth,nameWidth:longest+1,w:indent+longest+1+size*.8+rankWidth};
+  };
+  let layout=measure(Math.min(cap,typeSize('name',size)));const smallest=layout.size*.65;
+  while(layout.w>max&&layout.size-.5>smallest)layout=measure(layout.size-.5);
+  if(layout.w>max){layout.nameWidth-=layout.w-max;layout.w=max}
+  return {...layout,name,rank};
 }
-function rosterColumns(g,p,{x=76,y=426,w=302,gap=84,step=70,panel=false}={}){
+function rosterRow(g,p,list,index,x,y,accent,rule=0,color=p.line){
+  const data=state.players[index],{name,rank}=list;
+  txt(g,positionName(index),x,y,list.size,p.muted,name.weight,'left',list.indent,false,name.face);
+  txt(g,data.name||'—',x+list.indent,y,list.size,typeColor('name',p.text),name.weight,'left',list.nameWidth,false,name.face);
+  txt(g,data.rank||' ',x+list.w-list.rankWidth,y,list.rankSize,typeColor('rank',accent),rank.weight,'left',list.rankWidth,false,rank.face);
+  if(rule)line(g,x,y+rule,x+list.w,y+rule,color,.8);
+}
+function rosterColumns(g,p,{y=426,step=70,panel=false}={}){
+  const list=rosterLayout(g,{size:26,cap:step*.52,max:320}),w=list.w,gap=Math.min(84,704-2*w);
   for(let n=0;n<2;n++){
-    const xx=x+n*(w+gap),accent=n?p.b:p.a;
-    if(panel)fillRound(g,xx-22,y-83,w+44,step*8+106,12,p.card);
-    if(state.second)bilingualField(g,'team'+(n+1),xx+w/2,y-(state.theme==='seal'?51:56),state.theme==='seal'?20:23,accent,700,'center',w,state.theme==='seal'?41:52);
-    else fieldText(g,'team'+(n+1),xx+w/2,y-54,27,accent,700,'center',w,1);
-    line(g,xx,y-28,xx+w,y-28,accent,2);
-    for(let i=0;i<8;i++)rosterRow(g,n*8+i,xx,y+i*step,w,step,p,accent);
+    const x=420+(n?gap/2:-gap/2-w),accent=n?p.b:p.a;
+    if(panel)fillRound(g,x-22,y-83,w+44,step*8+106,12,p.card);
+    if(state.second)bilingualField(g,'team'+(n+1),x+w/2,y-(state.theme==='seal'?51:56),state.theme==='seal'?20:23,accent,700,'center',w,state.theme==='seal'?41:52);
+    else fieldText(g,'team'+(n+1),x+w/2,y-54,27,accent,700,'center',w,1);
+    line(g,x,y-28,x+w,y-28,accent,2);
+    for(let i=0;i<8;i++)rosterRow(g,p,list,n*8+i,x,y+i*step,accent,step*.48);
   }
 }
 function rosterBands(g,p){
+  const list=rosterLayout(g,{size:26,max:310}),between=48,w=list.w*2+between,x=420-w/2;
   for(let n=0;n<2;n++){
     const y=370+n*354,accent=n?p.b:p.a;
-    fillRound(g,52,y-24,736,324,9,p.card);
-    if(state.second)bilingualField(g,'team'+(n+1),84,y+9,26,accent,700,'left',670,56);else fieldText(g,'team'+(n+1),84,y+10,29,accent,700,'left',670);
-    line(g,84,y+41,756,y+41,p.line);
-    for(let i=0;i<8;i++)rosterRow(g,n*8+i,84+(i%2)*352,y+87+Math.floor(i/2)*61,320,61,p,accent);
+    fillRound(g,x-32,y-24,w+64,324,9,p.card);
+    if(state.second)bilingualField(g,'team'+(n+1),x,y+9,26,accent,700,'left',w,56);else fieldText(g,'team'+(n+1),x,y+10,29,accent,700,'left',w);
+    line(g,x,y+41,x+w,y+41,p.line);
+    for(let i=0;i<8;i++)rosterRow(g,p,list,n*8+i,x+(i%2)*(list.w+between),y+87+Math.floor(i/2)*61,accent,29);
   }
 }
 function rosterGrid(g,p){
+  const list=rosterLayout(g,{size:26,max:330,weight:650}),between=Math.min(96,716-2*list.w);
   for(let n=0;n<2;n++){
     const y=368+n*340,accent=n?p.b:p.a;
     if(state.second)bilingualField(g,'team'+(n+1),62,y-1,24,accent,700,'left',716,52);else fieldText(g,'team'+(n+1),62,y,29,accent,700,'left',716);
     line(g,62,y+30,778,y+30,accent,3);
-    for(let i=0;i<8;i++){
-      const xx=62+(i%4)*183,yy=y+81+Math.floor(i/4)*112,data=state.players[n*8+i];
-      positionLabel(g,i,xx,yy-(state.second?23:17),p.muted,'left',160);
-      txt(g,data.name||'—',xx,yy+12,Math.min(39,typeSize('name',26)),typeColor('name',p.text),typeWeight('name')||650,'left',163,false,typeFace('name'));
-      txt(g,data.rank||' ',xx,yy+49,Math.min(25,typeSize('rank',18)),typeColor('rank',accent),typeWeight('rank')||600,'left',163,false,typeFace('rank'));
-      line(g,xx,yy+75,xx+163,yy+75,p.line);
-    }
+    for(let i=0;i<8;i++)rosterRow(g,p,list,n*8+i,62+(i%2)*(list.w+between),y+74+Math.floor(i/2)*60,accent,30);
   }
 }
 function gate(g,x,y,w,color){
@@ -271,14 +278,11 @@ function drawArenaPoster(g,p){
     fieldText(g,'date',48,350,18,p.muted,600,'left',744);
   }
   line(g,48,374,792,374,'#e9923970',1);
+  const list=rosterLayout(g,{size:24,cap:26,weight:450,rankSize:19,max:349});
   for(let n=0;n<2;n++){
     const x=48+n*395,accent=n?p.b:p.a;
     if(bilingual)bilingualField(g,'team'+(n+1),x,404,23,accent,700,'left',349,50);else fieldText(g,'team'+(n+1),x,399,25,accent,700,'left',349);
-    for(let i=0;i<8;i++){
-      const data=state.players[n*8+i],y=bilingual?449+i*27:431+i*28;
-      txt(g,data.name||'—',x,y,Math.min(28,typeSize('name',24)),typeColor('name',p.text),typeWeight('name')||450,'left',264,false,typeFace('name'));
-      txt(g,data.rank||' ',x+349,y,Math.min(24,typeSize('rank',19)),typeColor('rank',p.text),typeWeight('rank')||500,'right',68,false,typeFace('rank'));
-    }
+    for(let i=0;i<8;i++)rosterRow(g,p,list,n*8+i,x,bilingual?449+i*27:431+i*28,p.text);
   }
   // A dotted Berlin–Hong Kong skyline echoes the reference's halftone band.
   g.save();g.globalAlpha=.42;
@@ -304,16 +308,11 @@ function drawFriendshipPoster(g,p){
     wrapped(g,title,420,157,typeSize('title',state.lang==='de'?42:64),typeColor('title',p.text),typeWeight('title')||500,'center',540,3,false,typeFace('title'),145);
     fieldText(g,'subtitle',420,243,24,p.text,500,'center',510,2);
   }
+  const list=rosterLayout(g,{size:21,weight:500,rankSize:19,max:296});
   for(let n=0;n<2;n++){
     const x=58+n*422;
     if(bilingual)bilingualField(g,'team'+(n+1),x+(n?196:213),642,state.lang==='de'?21:26,'#fffaf0',state.lang==='de'?700:500,'center',172,54);else fieldText(g,'team'+(n+1),x+206,650,31,'#fffaf0',500,'center',200,1);
-    for(let i=0;i<8;i++){
-      const data=state.players[n*8+i],y=710+i*31;
-      const badge=positionWidth()+6,indent=badge+12;fillRound(g,x+3,y-(state.second?14:11),badge,state.second?27:20,3,'#9b815b');positionLabel(g,i,x+3+badge/2,y,'#fffaf0','center',badge-4,600);
-      txt(g,data.name||'—',x+indent,y,Math.min(26,typeSize('name',21)),typeColor('name',p.text),typeWeight('name')||500,'left',245-indent,false,typeFace('name'));
-      txt(g,data.rank||' ',x+298,y,Math.min(23,typeSize('rank',19)),typeColor('rank',p.text),typeWeight('rank')||500,'right',53,false,typeFace('rank'));
-      if(i<7)line(g,x,y+10,x+302,y+10,'#b49a7160',.7);
-    }
+    for(let i=0;i<8;i++)rosterRow(g,p,list,n*8+i,x+151-list.w/2,710+i*31,p.text,i<7?15.5:0,'#b49a7160');
   }
   g.save();g.globalAlpha=.38;g.strokeStyle='#ad8a4c';g.lineWidth=2;g.beginPath();g.ellipse(420,807,35,48,.25,0,Math.PI*2);g.stroke();g.restore();
   txt(g,'VS',420,825,40,'#6c5a3c',500,'center',70,false,'brush');
@@ -362,27 +361,13 @@ function drawLandscapePoster(g,p){
     line(g,250,283,590,283,'#36516b90',.7);
     fieldText(g,'subtitle',420,317,25,p.text,500,'center',560,2);
   }
-  // Position labels share the name's font and size and appear in the main language only. The
-  // lists are as wide as their longest entries need, so names and ranks stay close together.
-  const size=Math.min(25,typeSize('name',20)),weight=typeWeight('name')||550,face=typeFace('name');
-  const rankSize=Math.min(22,typeSize('rank',18)),rankWeight=typeWeight('rank')||600,rankFace=typeFace('rank');
-  const widest=(texts,...style)=>{font(g,...style);return Math.max(...texts.map(text=>g.measureText(text).width))};
-  const indent=widest(I[state.lang].positions,size,weight,false,face)+14;
-  const rankWidth=clamp(widest(state.players.map(d=>d.rank||' '),rankSize,rankWeight,false,rankFace),34,60,34);
-  const longest=widest(state.players.map(d=>d.name||'—'),size,weight,false,face),space=Math.max(14,(262-longest-rankWidth)/2);
-  const w=Math.min(350,Math.max(230,indent+longest+space+rankWidth)),between=Math.min(76,Math.max(44,760-2*w));
+  const list=rosterLayout(g,{weight:550}),w=list.w,between=Math.min(76,Math.max(44,760-2*w));
   for(let n=0;n<2;n++){
     const x=420+(n?between/2:-between/2-w),accent=n?p.b:p.a;
     fillRound(g,x-16,368,w+32,297,14,'#ffffff9c');
     if(bilingual)bilingualField(g,'team'+(n+1),x+w/2,398,21,accent,700,'center',w,42);else fieldText(g,'team'+(n+1),x+w/2,399,25,accent,700,'center',w,1);
     line(g,x,422,x+w,422,p.line,1.6);
-    for(let i=0;i<8;i++){
-      const data=state.players[n*8+i],y=440+i*28.5;
-      txt(g,positionName(i),x,y,size,p.muted,weight,'left',indent,false,face);
-      txt(g,data.name||'—',x+indent,y,size,typeColor('name',p.text),weight,'left',w-rankWidth-10-indent,false,face);
-      txt(g,data.rank||' ',x+w,y,rankSize,typeColor('rank',accent),rankWeight,'right',rankWidth,false,rankFace);
-      if(i<7)line(g,x,y+14.25,x+w,y+14.25,'#b9a27a50',.7);
-    }
+    for(let i=0;i<8;i++)rosterRow(g,p,list,n*8+i,x,440+i*28.5,accent,i<7?14.25:0,'#b9a27a50');
   }
   if(bilingual)bilingualStack(g,[{key:'date',size:19,color:p.text,weight:550},{key:'footer',size:18,color:p.text,weight:500}],{x:420,width:716,top:1080,bottom:1170,gap:9});
   else{fieldText(g,'date',420,1112,21,p.text,550,'center',716,1);fieldText(g,'footer',420,1147,20,p.text,500,'center',716,1)}
@@ -414,6 +399,7 @@ function drawNeonPoster(g,p){
     fieldText(g,'date',69,299,20,p.muted,450,'left',700,1);
   }
   line(g,66,327,775,327,'#9cc1d345',.8);
+  const list=rosterLayout(g,{size:19,cap:21,weight:450,max:318});
   for(let n=0;n<2;n++){
     const x=119+n*386,cx=x-28;
     if(n){circle(g,cx,361,20,'#d72e30');bauhinia(g,cx,361,15,'#fffaf0')}
@@ -421,11 +407,7 @@ function drawNeonPoster(g,p){
     g.strokeStyle='#e7edf0';g.lineWidth=.8;g.beginPath();g.arc(cx,361,20,0,Math.PI*2);g.stroke();
     if(bilingual)bilingualField(g,'team'+(n+1),x+9,359,21,p.text,650,'left',255,46);else fieldText(g,'team'+(n+1),x+9,362,26,p.text,650,'left',255,1);
     line(g,x,383,x+270,383,'#b3c9d145',.6);
-    for(let i=0;i<8;i++){
-      const data=state.players[n*8+i],y=405+i*22;
-      txt(g,data.name||'—',x,y,Math.min(23,typeSize('name',19)),typeColor('name',p.text),typeWeight('name')||450,'left',211,false,typeFace('name'));
-      txt(g,data.rank||' ',x+261,y,Math.min(21,typeSize('rank',18)),typeColor('rank',p.text),typeWeight('rank')||450,'right',42,false,typeFace('rank'));
-    }
+    for(let i=0;i<8;i++)rosterRow(g,p,list,n*8+i,x-48,405+i*22,p.text);
   }
   line(g,422,396,422,562,'#a5bac133',.7);
   if(bilingual)bilingualField(g,'footer',420,1102,21,p.text,500,'center',700,60);else fieldText(g,'footer',420,1100,23,p.text,500,'center',700,2);

@@ -37,7 +37,7 @@ Open `index.html` in a recent Chrome, Edge, Firefox or Safari browser. Choose on
 | 简体中文 | 先锋、副先锋、三将、四将、五将、六将、副将、主将 |
 | Deutsch | Startspieler, 2. Spieler, 3. Spieler, 4. Spieler, 5. Spieler, 6. Spieler, Vizekapitän, Kapitän |
 
-双语海报中两种名称上下排列；金色山海 · 有名单只显示主要语言，字体与字号和队员姓名一致。照片模板只在未上传照片的占位框内显示位置名称；暗夜棋局、蓝焰对弈和金色山海 · 无名单不显示。
+位置名称与队员姓名使用相同的字体、字号和字重，双语海报只显示主要语言。除照片模板外，所有带名单的模板共用同一名单版式：位置、姓名、级位同行排列，级位与最长姓名相隔约一个字，姓名过长时整份名单统一缩小。照片模板的位置名称只显示在未上传照片的占位框内。
 
 新增六个无照片模板：**书卷擂台、朱砂双城、维港棋风、黑金擂主、柏林连线、青春擂台**。默认赛事标题为「香港德国青少年网络围棋擂台赛」。德国黑红金、勃兰登堡门、香港紫荆花形与维港天际线均使用本地 Canvas 矢量绘制，不含照片或照片占位框。切换模板不会删除已选照片；切回原模板仍可使用。
 
@@ -87,7 +87,7 @@ Run checks with `node --test`. These cover all fifteen designs in all three lang
 1. Add a stable identifier to `themes` in `index.html` (for example `festival`). Keep existing identifiers so saved projects stay compatible.
 2. Append its translated display name at the corresponding index of `I.zh.styles`, `I.tw.styles` and `I.de.styles`.
 3. Add a palette to `P`, using the existing keys (`bg`, `text`, `muted`, `a`, `b`, `line`, `card`, `photo`, `head`, `font`), and a matching CSS swatch class.
-4. For a photo template, add a case to `background(g,p)` for decorative canvas elements. For a photo-free template, also add the identifier to `textThemes`, add a case to `drawTextPoster(g,p)`, and reuse its roster helpers. The `typeface` palette property supplies its default font. Reuse `team()`, `photo()` and text helpers. The shared canvas is 840 × 1188 units, and exports render it at 3× resolution. Keep decorations outside text and player areas.
+4. For a photo template, add a case to `background(g,p)` for decorative canvas elements. For a photo-free template, also add the identifier to `textThemes`, add a case to `drawTextPoster(g,p)`, and draw its players with `rosterLayout()` and `rosterRow()`. The `typeface` palette property supplies its default font. Reuse `team()`, `photo()` and text helpers. The shared canvas is 840 × 1188 units, and exports render it at 3× resolution. Keep decorations outside text and player areas.
 5. If the template needs a layout variation, make it an explicit conditional in the relevant drawing helper; discuss substantial changes before altering existing templates. Keep the two teams of eight and the seven content fields intact. For bilingual posters, draw each text with `bilingualField()` or `bilingualStack()` when `state.second` is set; both place the second language below the first within the space you give them.
 6. Add the identifier to the rendering test's theme list, then verify every language, long names, photos, custom text, save/reopen, PNG and PDF in a real browser. Add only synthetic assets to tests, never participant data.
 

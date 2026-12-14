@@ -589,8 +589,9 @@ test('player positions replace numbers for both teams in every language mode', a
     await a.run(`changeLang('${mode}')`);
     a.text.length = 0; a.run(`state.theme='${theme}';draw(document.createElement('canvas'))`);
     const drawn = a.text.map(row => row[0]);
-    for (const lang of mode.split('-')) {
-      const expected = ['arena', 'neon', 'panorama'].includes(theme) || theme === 'landscape' && lang !== mode.split('-')[0] ? [] : [...labels[lang], ...labels[lang]];
+    // Bilingual posters name the positions once, in the main language.
+    for (const [i, lang] of mode.split('-').entries()) {
+      const expected = theme === 'panorama' || i ? [] : [...labels[lang], ...labels[lang]];
       assert.deepEqual(drawn.filter(text => labels[lang].includes(text)), expected, `${mode} ${theme}`);
     }
     assert.ok(!drawn.some(text => /^0[1-8]$/.test(text)), `${mode} ${theme}`);
@@ -628,14 +629,17 @@ test('the golden landscape exists with and without a roster and shares one artwo
   await a.run('exportCanvas()');
 });
 
-test('landscape position labels match the player names and ranks sit close to them', async () => {
+test('position labels match the player names and ranks sit close to them in every template', async () => {
   const a = app();
-  a.run("state.theme='landscape';state.typography.fonts.name='serif';state.typography.sizes.name=22;state.players.forEach(p=>{p.name='王小明';p.rank='3d'});globalThis.rows=[];const real=txt;txt=(g,text,x,y,size,color,weight,align,max,serif,face)=>{rows.push({text,x,size,weight,face});real(g,text,x,y,size,color,weight,align,max,serif,face)}");
-  for (const mode of ['zh', 'tw', 'de', ...bilingualModes]) {
+  a.run("state.typography.fonts.name='serif';state.typography.sizes.name=17;state.players.forEach(p=>{p.name='王小明';p.rank='3d'});globalThis.rows=[];const real=txt;txt=(g,text,x,y,size,color,weight,align,max,serif,face)=>{rows.push({text,x,y,size,weight,face,width:(font(g,size,weight,serif,face),g.measureText(text).width)});real(g,text,x,y,size,color,weight,align,max,serif,face)}");
+  for (const mode of ['zh', 'tw', 'de', ...bilingualModes]) for (const theme of themeList.filter(t => t !== 'panorama')) {
     await a.run(`changeLang('${mode}')`);
-    a.run("rows.length=0;draw(document.createElement('canvas'))");
-    const rows = JSON.parse(a.run('JSON.stringify(rows)')), name = rows.find(r => r.text === '王小明'), label = rows.find(r => r.text === a.run('positionName(1)'));
-    assert.deepEqual([label.size, label.weight, label.face], [name.size, name.weight, name.face], mode);
-    assert.ok(rows.find(r => r.text === '3d').x - name.x < 200, mode);
+    a.run(`state.theme='${theme}';rows.length=0;draw(document.createElement('canvas'))`);
+    const rows = JSON.parse(a.run('JSON.stringify(rows)')), name = rows.find(r => r.text === '王小明'), label = rows.find(r => r.text === a.run('positionName(0)')), rank = rows.find(r => r.text === '3d');
+    assert.deepEqual([label.size, label.weight, label.face], [name.size, name.weight, name.face], `${mode} ${theme}`);
+    if (['ink', 'play', 'modern', 'classic'].includes(theme)) continue;
+    assert.equal(label.y, name.y);
+    const gap = rank.x - name.x - Math.max(name.width, name.size * 3);
+    assert.ok(gap > 8 && gap < name.size * 1.2, `${mode} ${theme} ${gap}`);
   }
 });
